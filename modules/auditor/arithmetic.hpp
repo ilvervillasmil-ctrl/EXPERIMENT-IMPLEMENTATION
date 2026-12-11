@@ -57,6 +57,11 @@ public:
     friend Rational operator*(const Rational&,const Rational&);
     friend Rational operator/(const Rational&,const Rational&);
     friend bool operator==(const Rational&,const Rational&) = default;
+    friend std::strong_ordering operator<=>(
+    const Rational&,
+    const Rational&
+);
+    friend Rational operator-(const Rational&);
 };
 // ┌─ 02 — Quotient and residue / Cociente y residuo ─────────────┐
 // │ a = bq+r; 0 ≤ r < b; b>0. Exact quotient requires r=0.       │
@@ -76,6 +81,17 @@ Integer gcd(const Integer&,const Integer&);
 Integer isqrt(const Integer&);
 int jacobi(const Integer&,const Integer&);
 Integer maximum(const Integer&,const Integer&);
+template<class F>
+bool exists(
+    const Integer& a,
+    const Integer& b,
+    F f
+) {
+    for(Integer i=a; i<b; i=i+1)
+        if(f(i)) return true;
+
+    return false;
+}
 // ┌─ 05 — Exact radical / Radical exacto ────────────────────────┐
 // │ a+b√r; r≥0. No decimal approximation / sin aproximación.   │
 // └─────────────────────────────────────────────────────────────┘
@@ -111,6 +127,19 @@ using Factors = std::vector<std::pair<Integer,Integer>>;
 Integer factor_product(const Factors&);
 template<class F> Integer sum(const Integer&a,const Integer&b,F f){
     Integer r=0; for(Integer i=a;i<b;i=i+1) r=r+f(i); return r;
+template<class F>
+Integer product(
+    const Integer& a,
+    const Integer& b,
+    F f
+) {
+    Integer r = 1;
+
+    for(Integer i=a; i<b; i=i+1)
+        r = r*f(i);
+
+    return r;
+}
 }
 template<class F> bool all(const Integer&a,const Integer&b,F f){
     for(Integer i=a;i<b;i=i+1) if(!f(i)) return false;
