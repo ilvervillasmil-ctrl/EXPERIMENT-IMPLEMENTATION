@@ -517,4 +517,43 @@ bool mr_chain(const Z& N, const Z& a, const Z& r, const Z& d) {
     return mod(power(a,Z(power(Z(2),r)*d)),N)==N-1;
 }
 
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ TEO-10 — Certified factor identity / Identidad factorial  ┃
+// ┃ N−1=uF; F=∏ r^e. Positive u,F; certified prime factors.   ┃
+// ┃ u,F positivos; factores primos certificados. TANA §5.3.   ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> bool positive_identity(const Z&N,const Z&u,const Z&F){return N-1==u*F;}
+template<class Factors> auto certified_factor_product(const Factors&f){return factor_product(f);}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-24 — Character sum / Suma de caracteres                 ┃
+// ┃ Σ_{0≤P<p} χ(P²−4); p odd prime / primo impar. TANA TEO-13. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> Z character_sum(const Z&p){return sum(Z(0),p,[&](const Z&P){return Z(jacobi(Z(P*P-4),p));});}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU — Lucas identities / Identidades de Lucas              ┃
+// ┃ U₂ₖ=UₖVₖ; V₂ₖ=Vₖ²−2Qᵏ; Uₖ₊₁=(PUₖ+Vₖ)/2;              ┃
+// ┃ Vₖ₊₁=(DUₖ+PVₖ)/2. Exact halves / mitades exactas.         ┃
+// ┃ Source / Fuente: auditor_descarte.py §7B.5.                ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> Z lucas_double_u(const Z&U,const Z&V){return U*V;}
+template<class Z> Z lucas_double_v(const Z&V,const Z&Qk){return V*V-2*Qk;}
+template<class Z> Z lucas_add_u(const Z&P,const Z&U,const Z&V){return (P*U+V)/2;}
+template<class Z> Z lucas_add_v(const Z&D,const Z&P,const Z&U,const Z&V){return (D*U+P*V)/2;}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ MR — Witness relation / Relación de testigo               ┃
+// ┃ n odd >3; n−1=2^s d; d positive odd; a mod n ∉{0,±1}.     ┃
+// ┃ a^d ≠1 and ∀0≤r<s: a^(2^r d) ≠−1 (mod n).               ┃
+// ┃ Source / Fuente: auditor_descarte.py §7B.6.                ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> bool mr_witness_relation(const Z&N,const Z&a,const Z&s,const Z&d){
+    return !mr_initial(N,a,d) && all(Z(0),s,[&](const Z&r){return !mr_chain(N,a,r,d);});
+}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ Pinza — Universal exclusion / Exclusión universal        ┃
+// ┃ ∀2≤d≤B: N mod d ≠0; (B+1)²>N.                           ┃
+// ┃ Sufficient exhaustive variant / variante exhaustiva.     ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> bool clamp_exclusion(const Z&N,const Z&B){return all(Z(2),Z(B+1),[&](const Z&d){return N%d!=0;});}
+template<class Z> bool clamp_coverage(const Z&N,const Z&B){return (B+1)*(B+1)>N;}
+
 } // namespace experiment::auditor::mathematics
