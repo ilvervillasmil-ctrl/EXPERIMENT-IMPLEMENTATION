@@ -28,7 +28,7 @@ Integer power(const Integer&a,const Integer&e){
         mpz_fdiv_q_2exp(n.get_mpz_t(),n.get_mpz_t(),1);
         if(n!=0) b*=b;
     }
-    return Integer(r);
+    return Integer(r); 
 }
 // 04 — Exact primitives / Primitivas exactas.
 Integer gcd(const Integer&a,const Integer&b){mpz_class r;mpz_gcd(r.get_mpz_t(),a.native().get_mpz_t(),b.native().get_mpz_t());return Integer(r);}
