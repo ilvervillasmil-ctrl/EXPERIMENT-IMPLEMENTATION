@@ -1,173 +1,520 @@
-// ============================================================================
-// EXPERIMENT IMPLEMENTATION / SPARTACO — AUDITOR_DESCARTE
+// EXPERIMENT IMPLEMENTATION — SPARTACO / AUDITOR DESCARTE
 // Author of source mathematics / Autor de la matemática: Ilver Villasmil
-// Experimental mathematical layer / Capa matemática experimental — 0.1.0
-// Source: SPARTACO-PRIMALITY-AUDITOR-VERIFIER-main 14.zip
-// Contract: exact integer semantics; no physical resource policy.
-// Contrato: semántica entera exacta; sin política de recursos físicos.
-// Z must provide exact signed integer arithmetic, without silent overflow.
-// Z debe proporcionar aritmética entera exacta con signo, sin desbordamiento.
-// Ops supplies exact mod, gcd, pow_mod and jacobi; no implementation here.
-// Ops proporciona mod, gcd, pow_mod y jacobi exactos; no se implementan aquí.
-// Preconditions are mathematical, not resource limits. Predicates are local
-// relations, not certificate verdicts. Certified ancestors are external premises.
-// Las precondiciones son matemáticas, no límites físicos. Los predicados son
-// relaciones locales, no veredictos. Los ancestros certificados son premisas.
-// ============================================================================
+// Experimental layer / Capa experimental: mathematical relations only.
+// EN: Z denotes an exact integer domain; S denotes an exact set domain.
+// ES: Z denota un dominio entero exacto; S denota un dominio de conjuntos exacto.
+// EN: Named mathematical operations are dependent calls, resolved by a future
+// arithmetic domain through ADL. No algorithms or physical policies are supplied.
+// ES: Las operaciones matemáticas nombradas son llamadas dependientes, resueltas
+// por un futuro dominio aritmético mediante ADL. Sin algoritmos ni políticas físicas.
+// EN: All functions require their stated mathematical premises.
+// ES: Todas las funciones requieren sus premisas matemáticas declaradas.
 #pragma once
 namespace experiment::auditor::mathematics {
-// SHA-256 auditor_descarte.py: 121f85061672654276d2d8b878dd9c4a5c512db339069c4ee66e9f24a09b9a05
 // SHA-256 TANA.md: 504438bb629db39197bb351936109c01b7fb01702ee2ea7ae5e644aa9688c526
 // SHA-256 FDP.md: 82e773593133cb4f0d5a967c9fb4cace5ddd9caf6106c3f7f743ff6daba713bc
+// SHA-256 auditor_descarte.py: 121f85061672654276d2d8b878dd9c4a5c512db339069c4ee66e9f24a09b9a05
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 01 — INTEGER DOMAIN                            ┃
-// ┃ Dominio entero                                 ┃
-// ┃ Mathematics / Matemática: N ≥ 2                ┃
-// ┃ Source / Fuente: auditor_descarte.py:1262–1283 ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool natural_candidate(const Z& N) { return N >= 2; }
-
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 02 — EXACT DIVISIBILITY / FDP-B1                             ┃
-// ┃ Divisibilidad exacta                                         ┃
-// ┃ Mathematics / Matemática: 1 < d < N ∧ N mod d = 0            ┃
-// ┃ Source / Fuente: auditor_descarte.py:247–270,316–390; FDP.md ┃
-// ┃ Quotient premise / Premisa del cociente: d > 0, d | N.       ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z, class Ops> bool proper_divisor(const Z& N, const Z& d, const Ops& op) {
-    return d > 1 && d < N && op.mod(N,d) == 0;
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ FDP-01 — Proper divisor                           ┃
+// ┃ Divisor propio                                    ┃
+// ┃ Mathematics / Matemática: 1 < d < N ∧ N mod d = 0 ┃
+// ┃ Source / Fuente: FDP §6; auditor_descarte.py §FDP ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool proper_divisor(const Z& N, const Z& d) {
+    return d > 1 && d < N && N % d == 0;
 }
-inline constexpr int fdp_divisors[] = {3, 2, 7, 5};
-template<class Z> Z exact_quotient(const Z& N, const Z& d) { return N / d; }
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ FDP-02 — Exact quotient          ┃
+// ┃ Cociente exacto                  ┃
+// ┃ Mathematics / Matemática: k=N/d  ┃
+// ┃ Source / Fuente: FDP §6          ┃
+// ┃ Premise / Premisa: d > 0, d | N. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z exact_quotient(const Z& N, const Z& d) {
+    return N / d;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ FDP-03 — Scalar product                       ┃
+// ┃ Producto escalar                              ┃
+// ┃ Mathematics / Matemática: N′=Nm=d(km) if N=dk ┃
+// ┃ Source / Fuente: FDP §9 PROP-4                ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z scalar_product(const Z& N, const Z& m) {
+    return N*m;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ FDP-04 — Shift residue                                            ┃
+// ┃ Residuo de desplazamiento                                         ┃
+// ┃ Mathematics / Matemática: (B+a) mod d=((B mod d)+(a mod d)) mod d ┃
+// ┃ Source / Fuente: FDP §10 PROP-6                                   ┃
+// ┃ d ≥ 2; Euclidean mod / módulo euclídeo.                           ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z shift_residue(const Z& B, const Z& a, const Z& d) {
+    return mod(Z(mod(B,d)+mod(a,d)),d);
+}
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 03 — UIS IDENTITY                            ┃
+// ┃ UIS — UIS identity                           ┃
 // ┃ Identidad UIS                                ┃
-// ┃ Mathematics / Matemática: N = 2p + d         ┃
+// ┃ Mathematics / Matemática: N=2p+d             ┃
 // ┃ Source / Fuente: auditor_descarte.py:361–369 ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> Z uis_identity(const Z& p, const Z& d) { return 2*p+d; }
-template<class Z> bool uis_identity_holds(const Z& N,const Z& p,const Z& d) { return N == uis_identity(p,d); }
+template<class Z>
+Z uis_identity(const Z& p, const Z& d) {
+    return 2*p+d;
+}
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 04 — EXPLORATION AND CLAMP / TEO-1, TEO-5                                             ┃
-// ┃ Exploración y Pinza                                                                   ┃
-// ┃ Mathematics / Matemática: d ≤ √N ⇔ d² ≤ N; d ∈ ℕ, N ≥ 2                               ┃
-// ┃ Source / Fuente: TANA.md §1, §3; auditor_descarte.py:636–679                          ┃
-// ┃ Coverage only / Solo cobertura: exclusion of divisors must be established separately. ┃
-// ┃ No se incluye la Pinza privada; no private Clamp engine is included.                  ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool exploration_member(const Z& N,const Z& d) { return d >= 2 && d*d <= N; }
-template<class Z> bool clamp_complete(const Z& N,const Z& B) { return B >= 1 && (B+1)*(B+1)>N; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-01 — Exploration set                                         ┃
+// ┃ Conjunto de exploración                                        ┃
+// ┃ Mathematics / Matemática: Ω_N={ℓ prime: ℓ≤√N}                  ┃
+// ┃ Source / Fuente: TANA §1                                       ┃
+// ┃ N>1; prime_l is the mathematical premise / premisa matemática. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool exploration_member(const Z& N,const Z& l,bool prime_l) {
+    return prime_l && l*l <= N;
+}
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 05 — TANA NODAL RESTRICTIONS / F-04, F-05                                          ┃
-// ┃ Restricciones nodales                                                              ┃
-// ┃ Mathematics / Matemática: M₀ = Ω_N; Mᵢ = Mᵢ₋₁ ∩ Qᵢ                                 ┃
-// ┃ Source / Fuente: TANA.md §2                                                        ┃
-// ┃ Pointwise set relation / Relación puntual de conjuntos.                            ┃
-// ┃ Closure premise: every restriction is valid / Premisa: toda restricción es válida. ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-constexpr bool restriction_intersection(bool in_memory,bool in_restriction) { return in_memory && in_restriction; }
-constexpr bool closure_empty(bool memory_empty) { return memory_empty; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-02 — Exploration divisor                 ┃
+// ┃ Divisor de exploración                     ┃
+// ┃ Mathematics / Matemática: D_N={ℓ∈Ω_N: ℓ|N} ┃
+// ┃ Source / Fuente: TANA §1                   ┃
+// ┃ ℓ∈Ω_N.                                     ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool exploration_divisor(const Z& N, const Z& l) {
+    return N%l==0;
+}
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 06 — CONGRUENTIAL CLOSURE / F-07, F-10                                            ┃
-// ┃ Cierre por congruencia                                                            ┃
-// ┃ Mathematics / Matemática: (F+1)² > N; (2F+1)² > N                                 ┃
-// ┃ Source / Fuente: TANA.md §4                                                       ┃
-// ┃ Premise / Premisa: F ≥ 1 and every prime divisor satisfies the stated congruence. ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool progression_bound(const Z& N,const Z& F) { return (F+1)*(F+1)>N; }
-template<class Z> bool odd_progression_bound(const Z& N,const Z& F) { return N%2==1 && F%2==1 && (2*F+1)*(2*F+1)>N; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-03 — Primality characterization                            ┃
+// ┃ Caracterización de primalidad                                ┃
+// ┃ Mathematics / Matemática: N prime ⇔ D_N=∅                    ┃
+// ┃ Source / Fuente: TANA §1 TEO-1                               ┃
+// ┃ N>1; D is the complete exact set / conjunto exacto completo. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class S>
+bool exploration_empty(const S& D) { return empty(D); }
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 07 — POCKLINGTON / TEO-8, TEO-9                                 ┃
-// ┃ Pocklington                                                     ┃
-// ┃ Mathematics / Matemática: N−1=uF; F²>N or odd F and (2F+1)²>N   ┃
-// ┃ Source / Fuente: auditor_descarte.py:682–729; TANA.md §5, §11.2 ┃
-// ┃ F-11: a^(N−1) ≡ 1 (mod N); F-12: gcd(a^u−1,N)=1.                ┃
-// ┃ Premises / Premisas: N odd > 2, F certified prime, u ≥ 1.       ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool odd_candidate(const Z& N) { return N>2 && N%2==1; }
-template<class Z> bool positive_identity(const Z& N,const Z& u,const Z& F) { return u>=1 && N-1==u*F; }
-template<class Z> bool pock_bound(const Z& N,const Z& F) { return F*F>N || odd_progression_bound(N,F); }
-template<class Z,class Ops> bool fermat_condition(const Z& N,const Z& a,const Ops& op) { return op.pow_mod(a,Z(N-1),N)==1; }
-template<class Z,class Ops> bool order_condition(const Z& N,const Z& a,const Z& u,const Ops& op) { return op.gcd(Z(op.pow_mod(a,u,N)-1),N)==1; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-04 — Initial memory            ┃
+// ┃ Memoria inicial                  ┃
+// ┃ Mathematics / Matemática: M₀=Ω_N ┃
+// ┃ Source / Fuente: TANA §2         ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class S>
+S initial_memory(const S& Omega) { return Omega; }
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 08 — MULTI-ANCESTRAL CLOSURE / T-MA1                                        ┃
-// ┃ Cierre multiancestral                                                       ┃
-// ┃ Mathematics / Matemática: F=∏qᵢ; (F+1)²>N                                   ┃
-// ┃ Source / Fuente: auditor_descarte.py:732–798; TANA.md §5.6                  ┃
-// ┃ At least two distinct previously certified odd primes / Al menos dos primos ┃
-// ┃ impares distintos certificados previamente. q | N−1 before ancestor_order.  ┃
-// ┃ MA-3 uses progression_bound; F-19 uses fermat_condition.                    ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool ancestor_domain(const Z& N,const Z& q) { return q>2 && q<N && q%2==1; }
-template<class Z,class Ops> bool ancestor_divides(const Z& N,const Z& q,const Ops& op) { return op.mod(Z(N-1),q)==0; }
-template<class Z> Z ancestor_product(const Z& F,const Z& q) { return F*q; }
-template<class Z,class Ops> bool ancestor_order(const Z& N,const Z& q,const Z& a,const Ops& op) { return order_condition(N,a,Z((N-1)/q),op); }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-05 — Nodal intersection                             ┃
+// ┃ Intersección nodal                                    ┃
+// ┃ Mathematics / Matemática: Mᵢ=Mᵢ₋₁∩Qᵢ; D_N⊆Mᵢ; Mᵢ⊆Mᵢ₋₁ ┃
+// ┃ Source / Fuente: TANA §2 TEO-2–4                      ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class S>
+S nodal_intersection(const S& M,const S& Q) { return intersection(M,Q); }
+template<class S>
+bool valid_restriction(const S& D,const S& Q) { return subset(D,Q); }
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 09 — LUCAS RECURRENCE                                                 ┃
-// ┃ Recurrencia de Lucas                                                  ┃
-// ┃ Mathematics / Matemática: U₀=0, U₁=1; V₀=2, V₁=P; Xₖ₊₂=P Xₖ₊₁−Q Xₖ    ┃
-// ┃ Source / Fuente: auditor_descarte.py:542–562; TANA.md §6 (Q=1)        ┃
-// ┃ Doubling/addition expressions are reduced modulo N by exact Ops.      ┃
-// ┃ Las expresiones se reducen módulo N mediante Ops exacto. N impar > 1. ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> Z lucas_discriminant(const Z& P,const Z& Q) { return P*P-4*Q; }
-template<class Z> Z lucas_next(const Z& P,const Z& Q,const Z& Xk,const Z& Xk1) { return P*Xk1-Q*Xk; }
-template<class Z> Z lucas_double_u(const Z& U,const Z& V) { return U*V; }
-template<class Z> Z lucas_double_v(const Z& V,const Z& Qk) { return V*V-2*Qk; }
-template<class Z> Z inverse_two(const Z& N) { return (N+1)/2; }
-template<class Z> Z lucas_add_u(const Z& P,const Z& U,const Z& V,const Z& inv2) { return (P*U+V)*inv2; }
-template<class Z> Z lucas_add_v(const Z& D,const Z& P,const Z& U,const Z& V,const Z& inv2) { return (D*U+P*V)*inv2; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-06 — Clamp member                                                            ┃
+// ┃ Pertenencia Pinza                                                              ┃
+// ┃ Mathematics / Matemática: B<ℓ≤√N                                               ┃
+// ┃ Source / Fuente: TANA §3                                                       ┃
+// ┃ ℓ prime; B≥1; exclusion through B established / exclusión hasta B establecida. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool clamp_member(const Z& N, const Z& B, const Z& l) {
+    return B<l && l*l<=N;
+}
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 10 — LUCAS CLOSURE / LU-1…LU-7                                                  ┃
-// ┃ Cierre de Lucas                                                                 ┃
-// ┃ Mathematics / Matemática: N+1=uF; (D/N)=−1; gcd(N,2PQD)=1                       ┃
-// ┃ Source / Fuente: auditor_descarte.py:801–865; TANA.md §7                        ┃
-// ┃ F certified prime; N odd ≥ 5; Uu and Un1 are exact sequence values or residues. ┃
-// ┃ F primo certificado; Uu y Un1 son valores exactos o residuos de la sucesión.    ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool lucas_domain(const Z& N) { return N>3 && N%2==1; }
-template<class Z> bool negative_identity(const Z& N,const Z& u,const Z& F) { return u>=1 && F>=3 && N+1==u*F; }
-template<class Z,class Ops> bool lucas_character(const Z& D,const Z& N,const Ops& op) { return D!=0 && op.jacobi(D,N)==-1; }
-template<class Z,class Ops> bool lucas_coprime(const Z& N,const Z& P,const Z& Q,const Z& D,const Ops& op) { return op.gcd(N,Z(2*P*Q*D))==1; }
-template<class Z,class Ops> bool lucas_order(const Z& N,const Z& Uu,const Ops& op) { return op.gcd(Uu,N)==1; }
-template<class Z,class Ops> bool lucas_zero(const Z& N,const Z& Un1,const Ops& op) { return op.mod(Un1,N)==0; }
-template<class Z> bool lucas_bound(const Z& N,const Z& F) { return (F%2==1 && (2*F-1)*(2*F-1)>N) || (F-1)*(F-1)>N; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-07 — Progression bound                                 ┃
+// ┃ Cota de progresión                                       ┃
+// ┃ Mathematics / Matemática: (F+1)²>N                       ┃
+// ┃ Source / Fuente: TANA §4                                 ┃
+// ┃ F≥1; every prime divisor ℓ≡1 mod F / todo divisor primo. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool progression_bound(const Z& N, const Z& F) {
+    return (F+1)*(F+1)>N;
+}
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 11 — MILLER–RABIN RELATIONS                                          ┃
-// ┃ Relaciones de Miller–Rabin                                           ┃
-// ┃ Mathematics / Matemática: N−1=2ˢd; aᵈ≡1 or a^(2ʳd)≡−1 (mod N)        ┃
-// ┃ Source / Fuente: auditor_descarte.py:569–590,418–425                 ┃
-// ┃ 64-bit coverage is a theorem premise, not a hardware limit.          ┃
-// ┃ La cobertura de 64 bits es premisa del criterio, no límite físico.   ┃
-// ┃ Full witness evaluation and decomposition are deferred to execution. ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool mr_initial_pass(const Z& N,const Z& x) { return x==1 || x==N-1; }
-template<class Z> bool mr_chain_pass(const Z& N,const Z& x) { return x==N-1; }
-template<class Z,class Ops> Z mr_square(const Z& N,const Z& x,const Ops& op) { return op.mod(Z(x*x),N); }
-inline constexpr unsigned long mr64_bases[] = {2,325,9375,28178,450775,9780504,1795265022};
-inline constexpr int mr_witness_bases[] = {2,3,5,7,11,13,17,19,23,29,31,37};
-template<class Z> bool mr64_coverage(const Z& N) { Z bound=1; for(int i=0;i<64;++i) bound*=2; return N>3 && N%2==1 && N<bound; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-08 — Lower index                                 ┃
+// ┃ Índice inferior                                    ┃
+// ┃ Mathematics / Matemática: t_min=max(1,⌊(B−1)/F⌋+1) ┃
+// ┃ Source / Fuente: TANA §4                           ┃
+// ┃ B≥0; F≥1.                                          ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z lower_index(const Z& B, const Z& F) {
+    return maximum(Z(1),Z(floor_div(Z(B-1),F)+1));
+}
 
-// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-// ┃ 12 — ANCESTRAL AND ROOT RELATIONS / TEO-21                                       ┃
-// ┃ Relaciones ancestrales y raíz                                                    ┃
-// ┃ Mathematics / Matemática: q ∈ {nⱼ:j<i}; n_last=N                                 ┃
-// ┃ Source / Fuente: auditor_descarte.py:906–925,1109–1174                           ┃
-// ┃ Chain traversal, identity binding and proof storage are not implemented here.    ┃
-// ┃ El recorrido, vínculo de identidad y almacenamiento de pruebas quedan separados. ┃
-// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool root_matches(const Z& N,const Z& root) { return N==root; }
-constexpr bool ancestor_precedes(bool certified_before) { return certified_before; }
-constexpr bool node_admissible(bool local_conditions,bool dependencies,bool distinct_node) { return local_conditions && dependencies && distinct_node; }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-09 — Upper index                           ┃
+// ┃ Índice superior                              ┃
+// ┃ Mathematics / Matemática: t_max=⌊(⌊√N⌋−1)/F⌋ ┃
+// ┃ Source / Fuente: TANA §4                     ┃
+// ┃ N>1; F≥1.                                    ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z upper_index(const Z& N, const Z& F) {
+    return floor_div(Z(isqrt(N)-1),F);
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-10 — Odd progression bound                                 ┃
+// ┃ Cota de progresión impar                                     ┃
+// ┃ Mathematics / Matemática: (2F+1)²>N                          ┃
+// ┃ Source / Fuente: TANA §4 LEM-1                               ┃
+// ┃ F≥1; ℓ≡1 mod F for every prime divisor / todo divisor primo. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool odd_progression_bound(const Z& N, const Z& F) {
+    return N%2==1 && F%2==1 && (2*F+1)*(2*F+1)>N;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-11 F-14 F-17 F-19 — Fermat condition    ┃
+// ┃ Condición de Fermat                       ┃
+// ┃ Mathematics / Matemática: a^(N−1)≡1 mod N ┃
+// ┃ Source / Fuente: TANA §5                  ┃
+// ┃ N>2.                                      ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool fermat_condition(const Z& N, const Z& a) {
+    return mod(power(a,Z(N-1)),N)==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-12 F-18 — Order condition              ┃
+// ┃ Condición de orden                       ┃
+// ┃ Mathematics / Matemática: gcd(a^u−1,N)=1 ┃
+// ┃ Source / Fuente: TANA §5                 ┃
+// ┃ u≥1; N>2.                                ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool order_condition(const Z& N, const Z& a, const Z& u) {
+    return gcd(Z(power(a,u)-1),N)==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-13 — Classical bound         ┃
+// ┃ Cota clásica                   ┃
+// ┃ Mathematics / Matemática: F²>N ┃
+// ┃ Source / Fuente: TANA §5       ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool classical_bound(const Z& N, const Z& F) {
+    return F*F>N;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-15 F-20 — Ancestor exponent                   ┃
+// ┃ Exponente ancestral                             ┃
+// ┃ Mathematics / Matemática: u=(N−1)/q             ┃
+// ┃ Source / Fuente: TANA §5                        ┃
+// ┃ q certified prime / primo certificado; q|(N−1). ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z ancestor_exponent(const Z& N, const Z& q) {
+    return (N-1)/q;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-16 — Ladder recurrence                    ┃
+// ┃ Recurrencia de escalera                     ┃
+// ┃ Mathematics / Matemática: q_i=u_i q_(i−1)+1 ┃
+// ┃ Source / Fuente: TANA §5                    ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z ladder_recurrence(const Z& u, const Z& q) {
+    return u*q+1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-21 — Multi ancestral product                                                                                                ┃
+// ┃ Producto multiancestral                                                                                                       ┃
+// ┃ Mathematics / Matemática: F=∏q_i; (F+1)²>N                                                                                    ┃
+// ┃ Source / Fuente: TANA §5 TEO-12                                                                                               ┃
+// ┃ At least two distinct certified odd primes dividing N−1 / al menos dos primos impares certificados distintos que dividen N−1. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class S>
+auto ancestral_product(const S& q) { return product(q); }
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-22 — Lucas next                                           ┃
+// ┃ Recurrencia Lucas                                           ┃
+// ┃ Mathematics / Matemática: U₀=0; U₁=1; U_(n+2)=P U_(n+1)−U_n ┃
+// ┃ Source / Fuente: TANA §6                                    ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z lucas_next(const Z& P, const Z& U, const Z& U1) {
+    return P*U1-U;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-23 — Lucas discriminant        ┃
+// ┃ Discriminante Lucas              ┃
+// ┃ Mathematics / Matemática: D=P²−4 ┃
+// ┃ Source / Fuente: TANA §6         ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z lucas_discriminant(const Z& P) {
+    return P*P-4;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-24 — Character sum                                                                          ┃
+// ┃ Suma de caracteres                                                                            ┃
+// ┃ Mathematics / Matemática: Σ_(P mod p) χ(P²−4)=−1                                              ┃
+// ┃ Source / Fuente: TANA §6 TEO-13                                                               ┃
+// ┃ S denotes the complete exact character sum / suma completa exacta; p odd prime / primo impar. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool character_sum_identity(const Z& S) { return S == -1; }
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-25 F-27 — Lucas witness                                           ┃
+// ┃ Testigo Lucas                                                       ┃
+// ┃ Mathematics / Matemática: (D/N)=−1 ∧ gcd(N,2PD)=1 ∧ U_(N+1)≡0 mod N ┃
+// ┃ Source / Fuente: TANA §6–7                                          ┃
+// ┃ D=P²−4; U=U_(N+1)(P,1).                                             ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool lucas_witness(const Z& N, const Z& P, const Z& D, const Z& U) {
+    return jacobi(D,N)==-1 && gcd(N,Z(2*P*D))==1 && mod(U,N)==0;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-26 — Positive branch           ┃
+// ┃ Rama positiva                    ┃
+// ┃ Mathematics / Matemática: N=2p+1 ┃
+// ┃ Source / Fuente: TANA §7 TEO-15  ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z positive_branch(const Z& p) {
+    return 2*p+1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-26b — Positive criterion                               ┃
+// ┃ Criterio positivo                                        ┃
+// ┃ Mathematics / Matemática: 3∤N ∧ 2^(N−1)≡1 mod N          ┃
+// ┃ Source / Fuente: TANA §7 TEO-15                          ┃
+// ┃ N=2p+1; p certified odd prime / primo impar certificado. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool positive_criterion(const Z& N) {
+    return N%3!=0 && fermat_condition(N,Z(2));
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-27b — Negative branch          ┃
+// ┃ Rama negativa                    ┃
+// ┃ Mathematics / Matemática: N=2p−1 ┃
+// ┃ Source / Fuente: TANA §7 TEO-16  ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z negative_branch(const Z& p) {
+    return 2*p-1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-28 — General positive branch      ┃
+// ┃ Rama positiva general               ┃
+// ┃ Mathematics / Matemática: N=2^k q+1 ┃
+// ┃ Source / Fuente: TANA §7 TEO-17     ┃
+// ┃ q certified prime ≥3; k≥1; 2^k≤2q.  ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z general_positive_branch(const Z& q, const Z& k) {
+    return power(Z(2),k)*q+1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-29 — General negative branch      ┃
+// ┃ Rama negativa general               ┃
+// ┃ Mathematics / Matemática: N=2^k q−1 ┃
+// ┃ Source / Fuente: TANA §7 TEO-18     ┃
+// ┃ q certified prime ≥3; k≥1; 2^k≤2q.  ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z general_negative_branch(const Z& q, const Z& k) {
+    return power(Z(2),k)*q-1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-29b — Lucas order                        ┃
+// ┃ Orden Lucas                                ┃
+// ┃ Mathematics / Matemática: gcd(U_(2^k),N)=1 ┃
+// ┃ Source / Fuente: TANA §7                   ┃
+// ┃ U=U_(2^k)(P,1).                            ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool lucas_order(const Z& N, const Z& U) {
+    return gcd(U,N)==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-30 — Ancestral identity           ┃
+// ┃ Identidad ancestral                 ┃
+// ┃ Mathematics / Matemática: N=4q+2e+d ┃
+// ┃ Source / Fuente: TANA §8            ┃
+// ┃ e∈{−1,+1}.                          ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z ancestral_identity(const Z& q, const Z& e, const Z& d) {
+    return 4*q+2*e+d;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-31a — Generator gcd minus                     ┃
+// ┃ MCD generador negativo                          ┃
+// ┃ Mathematics / Matemática: gcd(p,N−1)=gcd(p,d−1) ┃
+// ┃ Source / Fuente: TANA §8                        ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z generator_gcd_minus(const Z& p, const Z& d) {
+    return gcd(p,Z(d-1));
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-31b — Generator gcd plus                      ┃
+// ┃ MCD generador positivo                          ┃
+// ┃ Mathematics / Matemática: gcd(p,N+1)=gcd(p,d+1) ┃
+// ┃ Source / Fuente: TANA §8                        ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z generator_gcd_plus(const Z& p, const Z& d) {
+    return gcd(p,Z(d+1));
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ F-32 — Hasse restriction                                                                                                       ┃
+// ┃ Restricción Hasse                                                                                                              ┃
+// ┃ Mathematics / Matemática: ℓ≥(√r−1)²                                                                                            ┃
+// ┃ Source / Fuente: TANA §9 PROP-5                                                                                                ┃
+// ┃ Exact algebraic root / raíz algebraica exacta; good reduction and certified point order / buena reducción y orden certificado. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool hasse_restriction(const Z& l,const Z& r) {
+    return l >= square(root(r)-1);
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU-2 — Negative identity                     ┃
+// ┃ Identidad negativa                           ┃
+// ┃ Mathematics / Matemática: N+1=uF             ┃
+// ┃ Source / Fuente: auditor_descarte.py:801–865 ┃
+// ┃ u≥1; F certified prime ≥3.                   ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool negative_identity(const Z& N, const Z& u, const Z& F) {
+    return N+1==u*F;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU-3 — General discriminant                  ┃
+// ┃ Discriminante general                        ┃
+// ┃ Mathematics / Matemática: D=P²−4Q            ┃
+// ┃ Source / Fuente: auditor_descarte.py:801–865 ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z general_discriminant(const Z& P, const Z& Q) {
+    return P*P-4*Q;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU-4 — Lucas coprime                         ┃
+// ┃ Coprimalidad Lucas                           ┃
+// ┃ Mathematics / Matemática: gcd(N,2PQD)=1      ┃
+// ┃ Source / Fuente: auditor_descarte.py:801–865 ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool lucas_coprime(const Z& N, const Z& P, const Z& Q, const Z& D) {
+    return gcd(N,Z(2*P*Q*D))==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU-6 — Lucas zero                            ┃
+// ┃ Cero Lucas                                   ┃
+// ┃ Mathematics / Matemática: U_(N+1)≡0 mod N    ┃
+// ┃ Source / Fuente: auditor_descarte.py:801–865 ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool lucas_zero(const Z& N, const Z& U) {
+    return mod(U,N)==0;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU-7 — Lucas bound                                                                              ┃
+// ┃ Cota Lucas                                                                                      ┃
+// ┃ Mathematics / Matemática: (F odd ∧ (2F−1)²>N) ∨ (F−1)²>N                                        ┃
+// ┃ Source / Fuente: auditor_descarte.py:801–865                                                    ┃
+// ┃ F certified prime ≥3; N odd ≥5; other LU premises established / demás premisas LU establecidas. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool lucas_bound(const Z& N, const Z& F) {
+    return (F%2==1 && (2*F-1)*(2*F-1)>N) || (F-1)*(F-1)>N;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ LU-R — General Lucas next                       ┃
+// ┃ Recurrencia Lucas general                       ┃
+// ┃ Mathematics / Matemática: X_(k+2)=PX_(k+1)−QX_k ┃
+// ┃ Source / Fuente: auditor_descarte.py:542–562    ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+Z general_lucas_next(const Z& P, const Z& Q, const Z& X, const Z& X1) {
+    return P*X1-Q*X;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ MR-01 — MR decomposition                     ┃
+// ┃ Descomposición MR                            ┃
+// ┃ Mathematics / Matemática: N−1=2^s d          ┃
+// ┃ Source / Fuente: auditor_descarte.py:569–590 ┃
+// ┃ N odd >2; s≥1; d≥1.                          ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool mr_decomposition(const Z& N, const Z& s, const Z& d) {
+    return N-1==power(Z(2),s)*d && d%2==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ MR-02 — MR initial                           ┃
+// ┃ Condición inicial MR                         ┃
+// ┃ Mathematics / Matemática: a^d≡1 mod N        ┃
+// ┃ Source / Fuente: auditor_descarte.py:569–590 ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool mr_initial(const Z& N, const Z& a, const Z& d) {
+    return mod(power(a,d),N)==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ MR-03 — MR chain                             ┃
+// ┃ Condición cadena MR                          ┃
+// ┃ Mathematics / Matemática: a^(2^r d)≡−1 mod N ┃
+// ┃ Source / Fuente: auditor_descarte.py:569–590 ┃
+// ┃ 0≤r<s; N−1=2^s d.                            ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool mr_chain(const Z& N, const Z& a, const Z& r, const Z& d) {
+    return mod(power(a,Z(power(Z(2),r)*d)),N)==N-1;
+}
 
 } // namespace experiment::auditor::mathematics
