@@ -332,6 +332,15 @@ Z negative_branch(const Z& p) {
     return 2*p-1;
 }
 
+template<class Z>
+bool generalized_branch_condition(
+    const Z& q,
+    const Z& k
+) {
+    return q >= 3 &&
+           k >= 1 &&
+           power(Z(2), k) <= 2*q;
+}
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ F-28 — General positive branch      ┃
 // ┃ Rama positiva general               ┃
@@ -343,6 +352,7 @@ template<class Z>
 Z general_positive_branch(const Z& q, const Z& k) {
     return power(Z(2),k)*q+1;
 }
+
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ F-29 — General negative branch      ┃
@@ -482,6 +492,18 @@ Z general_lucas_next(const Z& P, const Z& Q, const Z& X, const Z& X1) {
     return P*X1-Q*X;
 }
 
+template<class Z>
+Z lucas_u_zero() { return Z(0); }
+
+template<class Z>
+Z lucas_u_one() { return Z(1); }
+
+template<class Z>
+Z lucas_v_zero() { return Z(2); }
+
+template<class Z>
+Z lucas_v_one(const Z& P) { return P; }
+
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ MR-01 — MR decomposition                     ┃
 // ┃ Descomposición MR                            ┃
@@ -491,8 +513,13 @@ Z general_lucas_next(const Z& P, const Z& Q, const Z& X, const Z& X1) {
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
 bool mr_decomposition(const Z& N, const Z& s, const Z& d) {
-    return N-1==power(Z(2),s)*d && d%2==1;
-}
+    return N > 2 &&
+           N % 2 == 1 &&
+           s >= 1 &&
+           d >= 1 &&
+           N-1 == power(Z(2),s)*d &&
+           d % 2 == 1;
+
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ MR-02 — MR initial                           ┃
@@ -545,8 +572,22 @@ template<class Z> Z lucas_add_v(const Z&D,const Z&P,const Z&U,const Z&V){return 
 // ┃ a^d ≠1 and ∀0≤r<s: a^(2^r d) ≠−1 (mod n).               ┃
 // ┃ Source / Fuente: auditor_descarte.py §7B.6.                ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool mr_witness_relation(const Z&N,const Z&a,const Z&s,const Z&d){
-    return !mr_initial(N,a,d) && all(Z(0),s,[&](const Z&r){return !mr_chain(N,a,r,d);});
+template<class Z>
+bool mr_witness_relation(
+    const Z& N,
+    const Z& a,
+    const Z& s,
+    const Z& d
+) {
+    const Z A = mod(a,N);
+
+    return A != 0 &&
+           A != 1 &&
+           A != N-1 &&
+           !mr_initial(N,A,d) &&
+           all(Z(0),s,[&](const Z& r) {
+               return !mr_chain(N,A,r,d);
+           });
 }
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ Pinza — Universal exclusion / Exclusión universal        ┃
