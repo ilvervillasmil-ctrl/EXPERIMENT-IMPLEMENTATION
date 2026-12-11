@@ -6,7 +6,7 @@
 namespace experiment::auditor::arithmetic {
 // 02 — Euclidean arithmetic / Aritmética euclídea.
 Integer floor_div(const Integer&a,const Integer&b){
-    if(b<=0) throw std::domain_error("positive divisor required");
+    if(b==0) throw std::domain_error("nonzero divisor required");
     mpz_class q; mpz_fdiv_q(q.get_mpz_t(),a.native().get_mpz_t(),b.native().get_mpz_t()); return Integer(q);
 }
 Integer mod(const Integer&a,const Integer&b){
@@ -14,8 +14,8 @@ Integer mod(const Integer&a,const Integer&b){
     mpz_class r; mpz_mod(r.get_mpz_t(),a.native().get_mpz_t(),b.native().get_mpz_t()); return Integer(r);
 }
 Integer operator/(const Integer&a,const Integer&b){
-    if(mod(a,b)!=0) throw std::domain_error("exact quotient required");
-    return floor_div(a,b);
+    if(b==0 || !mpz_divisible_p(a.native().get_mpz_t(),b.native().get_mpz_t())) throw std::domain_error("exact quotient required");
+    mpz_class q; mpz_divexact(q.get_mpz_t(),a.native().get_mpz_t(),b.native().get_mpz_t()); return Integer(q);
 }
 Integer operator%(const Integer&a,const Integer&b){return mod(a,b);}
 // 03 — Binary integer power / Potencia entera binaria.
@@ -52,4 +52,36 @@ Set intersection(const Set&a,const Set&b){Set r;std::set_intersection(a.values.b
 bool subset(const Set&a,const Set&b){return std::includes(b.values.begin(),b.values.end(),a.values.begin(),a.values.end());}
 bool empty(const Set&a){return a.values.empty();}
 Integer product(const Set&a){Integer r=1;for(const auto&x:a.values)r=r*x;return r;}
+// 07 — Exact instruments / Instrumentos exactos.
+Rational::Rational(const Integer&a,const Integer&b){
+    if(b==0) throw std::domain_error("nonzero denominator required");
+    value_=mpq_class(a.native(),b.native()); value_.canonicalize();
+}
+Integer Rational::numerator() const{return Integer(value_.get_num());}
+Integer Rational::denominator() const{return Integer(value_.get_den());}
+Rational operator+(const Rational&a,const Rational&b){mpq_class v=a.value_+b.value_;return {Integer(v.get_num()),Integer(v.get_den())};}
+Rational operator-(const Rational&a,const Rational&b){mpq_class v=a.value_-b.value_;return {Integer(v.get_num()),Integer(v.get_den())};}
+Rational operator*(const Rational&a,const Rational&b){mpq_class v=a.value_*b.value_;return {Integer(v.get_num()),Integer(v.get_den())};}
+Rational operator/(const Rational&a,const Rational&b){if(b.value_==0)throw std::domain_error("nonzero divisor required");mpq_class v=a.value_/b.value_;return {Integer(v.get_num()),Integer(v.get_den())};}
+Radical::Radical(Integer A,Integer B,Integer R):a(std::move(A)),b(std::move(B)),r(std::move(R)){if(r<0)throw std::domain_error("nonnegative radicand required");}
+Integer absolute(const Integer&a){return a<0?-a:a;}
+Integer power_mod(const Integer&a,const Integer&e,const Integer&n){
+    if(e<0||n<=0)throw std::domain_error("nonnegative exponent and positive modulus required");
+    mpz_class r;mpz_powm(r.get_mpz_t(),a.native().get_mpz_t(),e.native().get_mpz_t(),n.native().get_mpz_t());return Integer(r);
+}
+Integer inverse_mod(const Integer&a,const Integer&n){
+    if(n<=1)throw std::domain_error("modulus greater than one required");
+    mpz_class r;if(!mpz_invert(r.get_mpz_t(),a.native().get_mpz_t(),n.native().get_mpz_t()))throw std::domain_error("inverse does not exist");return Integer(r);
+}
+Integer bit_length(const Integer&a){return a==0?Integer(0):Integer(mpz_sizeinbase(a.native().get_mpz_t(),2));}
+Integer decimal_length(const Integer&a){return Integer(absolute(a).native().get_str(10).size());}
+std::pair<Integer,Integer> decompose_twos(const Integer&a){
+    if(a==0)throw std::domain_error("nonzero integer required");
+    auto s=mpz_scan1(a.native().get_mpz_t(),0);mpz_class d;
+    mpz_tdiv_q_2exp(d.get_mpz_t(),a.native().get_mpz_t(),s);return {Integer(s),Integer(d)};
+}
+// 08 — Finite reductions / Reducciones finitas.
+Integer cardinality(const Set&a){return Integer(a.values.size());}
+bool contains(const Set&a,const Integer&x){return a.values.contains(x);}
+Integer factor_product(const Factors&f){Integer r=1;for(const auto&[a,e]:f)r=r*power(a,e);return r;}
 }
