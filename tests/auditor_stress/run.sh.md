@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 A=modules/auditor; T=tests/auditor_stress
