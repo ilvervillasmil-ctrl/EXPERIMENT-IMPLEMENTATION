@@ -199,3 +199,220 @@ mod pruebas {
         assert_eq!(optimizar(&os,&ts,100).unwrap(),Resultado::SinPlan);
     }
 }
+
+// ╔══════════════════════════════════════════════════════════════╗
+// ║ PART 7 — T-ACIC / CONTINUOUS CONSERVATIVE ADMINISTRATION     ║
+// ╚══════════════════════════════════════════════════════════════╝
+// Titular PI del ecosistema: Ilver Villasmil.
+// T-ACIC: if every reachable nonterminal state has a terminating,
+// compatible conservative transition with positive progress, completion
+// follows by well-founded descent of N - s. Mathematical validity is
+// supplied by the authorized provider, not inferred by AARC.
+// Si cada estado no terminal admite una transicion conservativa compatible
+// que termina y avanza, N - s decrece estrictamente hasta cero.
+// T-ACIC-01: I_k = I_0 (identity / identidad).
+// T-ACIC-02: select authorized compatible segments / segmentacion adaptativa.
+// T-ACIC-03: Q_next = T(Q, n) / conservacion acumulativa.
+// T-ACIC-04: recover(freeze(Q)) equiv Q / congelacion conservativa.
+// T-ACIC-05: release owned resources and observe / liberacion verificable.
+// T-ACIC-06: resume committed frontier / continuidad sin reiteracion.
+// T-ACIC-07: authorized compatible executor / reasignacion funcional.
+// T-ACIC-08: fresh capacity per stage / adaptacion dinamica.
+// T-ACIC-09: minimum declared cost over complete feasible trajectories;
+// a local choice is not a global optimum / optimo global condicionado.
+// SEGURIDAD = {
+//   "id": "AARC-T-ACIC", "visibilidad": "INTERNO",
+//   "hace": "Coordina continuidad mediante proveedores autorizados",
+//   "persistencia": "Delegada a proveedor de estados durables",
+//   "capacidades_recurso": ["administrar_continuo", "seleccionar_segmento"],
+//   "autoridad": "No altera matematica ni concede cuotas; TCRC admite"
+// }
+// The original v0 contract remains unchanged. This extension coordinates
+// cooperative providers; it does not implement their mathematics or OS grants.
+
+/// Durable opaque state reference. The provider owns its format and validation.
+/// Referencia opaca durable; el proveedor conserva su formato y validacion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EstadoContinuo {
+    pub identidad: String,
+    pub contrato: String,
+    pub total: u128,
+    pub frontera: u128,
+    pub referencia: String,
+    pub coste: u128,
+}
+
+/// Authorized transition; demand includes restore, work, commit and release.
+/// Transicion autorizada; demanda incluye recuperacion, calculo y consolidacion.
+#[derive(Clone, Debug)]
+pub struct SegmentoContinuo {
+    /// Total declared cost of the complete segment, not per unit.
+    /// Coste total del segmento completo, en unidad comparable.
+    pub variante: Variante,
+    pub magnitud: u128,
+}
+
+/// Errors preserve the last committed state; no fabricated mathematical result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ResultadoContinuo {
+    Completado(EstadoContinuo),
+    Suspendido(EstadoContinuo),
+    Interrumpido { estado: EstadoContinuo, causa: String },
+}
+
+/// Provider contract: observations are not grants. Admission must be atomic
+/// against competing commitments. A permit is held through commit and cleanup.
+/// Contrato cooperativo: la observacion no concede recursos; TCRC admite.
+pub trait RecursosContinuos {
+    type Permiso;
+    fn observar(&mut self) -> Result<Vec<ObjetoFisico>, String>;
+    fn admitir(&mut self, variante: &Variante) -> Result<Option<Self::Permiso>, String>;
+    /// Release the actual permit. On failure return the outstanding obligation.
+    /// Si falla, devuelve el permiso pendiente de liberacion.
+    fn liberar(&mut self, permiso: Self::Permiso) -> Result<(), (Self::Permiso, String)>;
+    /// Retain a grant when cleanup cannot be confirmed; provider owns recovery.
+    fn retener(&mut self, permiso: Self::Permiso);
+}
+
+/// Mathematical provider. Candidate enumeration must be lazy and side-effect
+/// free; it may use exact bounds to avoid enumerating every magnitude.
+/// All candidates are authorized; AARC independently checks physical fit.
+pub trait ContratoContinuidad {
+    type Parcial;
+    fn validar_estado(&self, estado: &EstadoContinuo) -> Result<(), String>;
+    /// Recover a durable checkpoint without materializing the mathematical payload.
+    /// Recupera los metadatos del estado durable.
+    fn recuperar(&self, referencia: &str) -> Result<EstadoContinuo, String>;
+    fn segmentos<'a>(&'a self, estado: &'a EstadoContinuo,
+        objetos: &'a [ObjetoFisico]) -> Box<dyn Iterator<Item = Result<SegmentoContinuo, String>> + 'a>;
+    /// Execute from durable state on the selected authorized executor.
+    fn ejecutar(&mut self, estado: &EstadoContinuo, segmento: &SegmentoContinuo)
+        -> Result<Self::Parcial, String>;
+    /// Validate, consolidate and durably commit the next state atomically.
+    /// On Err the previous committed state must remain recoverable.
+    /// The provider must not report success before the commit is durable.
+    /// The returned reference must recover exactly the proposed metadata,
+    /// including cost, identity, contract, total and frontier. The previous
+    /// checkpoint must remain recoverable until the caller accepts the new one.
+    fn consolidar_y_congelar(&mut self, anterior: &EstadoContinuo,
+        segmento: &SegmentoContinuo, parcial: Self::Parcial,
+        siguiente: &EstadoContinuo) -> Result<String, String>;
+    /// Release actual temporary resources, including on failed execution.
+    fn liberar_temporales(&mut self) -> Result<(), String>;
+}
+
+/// T-ACIC-02 / T-AFA / T-COT: maximum immediate progress, then minimum
+/// declared local cost. No claim of global trajectory optimality.
+pub fn seleccionar_segmento<C: ContratoContinuidad>(contrato: &C,
+    estado: &EstadoContinuo, objetos: &[ObjetoFisico])
+    -> Result<Option<SegmentoContinuo>, String> {
+    let pendiente = estado.total.checked_sub(estado.frontera)
+        .ok_or("frontera fuera de dominio")?;
+    let mut ids = BTreeSet::new();
+    for o in objetos {
+        if o.identidad.is_empty() || !ids.insert(&o.identidad) {
+            return Err("objeto invalido o duplicado".into());
+        }
+    }
+    let mut mejor: Option<SegmentoContinuo> = None;
+    for candidato in contrato.segmentos(estado, objetos) {
+        let s = candidato?;
+        if s.magnitud == 0 || s.magnitud > pendiente || s.variante.identidad.is_empty() {
+            return Err("segmento fuera del contrato".into());
+        }
+        let o = objetos.iter().find(|o| o.identidad == s.variante.objeto)
+            .ok_or("ejecutor desconocido")?;
+        if !s.variante.requiere.is_subset(&o.capacidades) ||
+            !s.variante.demanda.iter().all(|(k,d)| o.disponible.get(k).is_some_and(|c| d <= c)) {
+            continue;
+        }
+        if mejor.as_ref().map_or(true, |m| s.magnitud > m.magnitud ||
+            (s.magnitud == m.magnitud &&
+                (s.variante.coste, &s.variante.identidad, &s.variante.objeto) <
+                (m.variante.coste, &m.variante.identidad, &m.variante.objeto))) {
+            mejor = Some(s);
+        }
+    }
+    Ok(mejor)
+}
+
+/// T-ACIC-01..08: execute, commit, release and reobserve. The caller supplies
+/// the original or recovered state; no hardcoded identity or segment count.
+/// Provider errors are explicit. A panic/process death requires external
+/// recovery from the durable checkpoint; this function is not a crash supervisor.
+pub fn administrar_continuo<C: ContratoContinuidad, R: RecursosContinuos>(
+    contrato: &mut C, recursos: &mut R, mut estado: EstadoContinuo,
+) -> ResultadoContinuo {
+    macro_rules! intentar {
+        ($e:expr) => { match $e { Ok(v) => v, Err(causa) =>
+            return ResultadoContinuo::Interrumpido { estado, causa: causa.to_string() } } };
+    }
+    if estado.identidad.is_empty() || estado.contrato.is_empty() || estado.frontera > estado.total {
+        return ResultadoContinuo::Interrumpido { estado, causa: "estado invalido".into() };
+    }
+    if estado.referencia.is_empty() {
+        if estado.frontera != 0 || estado.coste != 0 {
+            return ResultadoContinuo::Interrumpido { estado, causa: "estado sin referencia durable".into() };
+        }
+        intentar!(contrato.validar_estado(&estado));
+    } else {
+        estado = intentar!(recuperar_estado_continuo(contrato, &estado));
+    }
+    while estado.frontera < estado.total {
+        let objetos = intentar!(recursos.observar());
+        let segmento = match intentar!(seleccionar_segmento(contrato, &estado, &objetos)) {
+            Some(s) => s, None => return ResultadoContinuo::Suspendido(estado),
+        };
+        let mut siguiente = estado.clone();
+        siguiente.frontera = intentar!(estado.frontera.checked_add(segmento.magnitud).ok_or("overflow frontera"));
+        siguiente.coste = intentar!(estado.coste.checked_add(u128::from(segmento.variante.coste)).ok_or("overflow coste"));
+        let permiso = match intentar!(recursos.admitir(&segmento.variante)) {
+            Some(p) => p, None => return ResultadoContinuo::Suspendido(estado),
+        };
+        let trabajo = contrato.ejecutar(&estado, &segmento).and_then(|parcial|
+            contrato.consolidar_y_congelar(&estado, &segmento, parcial, &siguiente));
+        // Validate durable metadata before publishing the new frontier.
+        // El estado anterior permanece vigente si la recuperacion falla.
+        let error_trabajo = match trabajo {
+            Ok(referencia) => {
+                siguiente.referencia = referencia;
+                match recuperar_estado_continuo(contrato, &siguiente) {
+                    Ok(validado) => { estado = validado; None },
+                    Err(e) => Some(e),
+                }
+            },
+            Err(e) => Some(e),
+        };
+        let limpieza = contrato.liberar_temporales();
+        // Do not return a permit if the provider failed to release its resources.
+        if let Err(e) = limpieza {
+            recursos.retener(permiso);
+            return ResultadoContinuo::Interrumpido { estado, causa: format!("limpieza fallida; permiso retenido: {e}") };
+        }
+        if let Err((permiso, causa)) = recursos.liberar(permiso) {
+            recursos.retener(permiso);
+            return ResultadoContinuo::Interrumpido { estado, causa: format!("liberacion fallida; permiso retenido: {causa}; trabajo: {error_trabajo:?}") };
+        }
+        if let Some(causa) = error_trabajo {
+            return ResultadoContinuo::Interrumpido { estado, causa };
+        }
+    }
+    ResultadoContinuo::Completado(estado)
+}
+
+/// T-ACIC-04/06/07: recover and validate the exact expected checkpoint.
+/// Recuperacion explicita, sin sustituir identidad ni frontera.
+pub fn recuperar_estado_continuo<C: ContratoContinuidad>(
+    contrato: &C, esperado: &EstadoContinuo,
+) -> Result<EstadoContinuo, String> {
+    if esperado.referencia.is_empty() || esperado.identidad.is_empty()
+        || esperado.contrato.is_empty() || esperado.frontera > esperado.total {
+        return Err("referencia o estado invalido".into());
+    }
+    let recuperado = contrato.recuperar(&esperado.referencia)?;
+    if &recuperado != esperado {
+        return Err("metadatos recuperados incompatibles".into());
+    }
+    contrato.validar_estado(&recuperado)?;
+    Ok(recuperado)
+}
