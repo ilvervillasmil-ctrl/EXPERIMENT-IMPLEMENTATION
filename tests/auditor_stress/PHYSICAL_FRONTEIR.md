@@ -89,6 +89,8 @@ Memoria real de raíz
 
 El caso de 15.000 millones de bits tarda 6 min 24,345 s y alcanza 13.738.147.840 bytes de RSS (12,795 GiB). Multiplica por 15 la longitud máxima del ensayo anterior de raíz. El entero N tiene 4.515.449.935 dígitos decimales; su almacenamiento binario mínimo es 1.875.000.000 bytes. No se convirtió N a texto decimal: la longitud se deriva de floor(b log10(2))+1 para esta familia. La magnitud de 20.000 millones tendría 6.020.599.914 dígitos, pero no produjo resultado final.
 
+<img width="1320" height="2422" alt="image" src="https://github.com/user-attachments/assets/8d2976d5-0a1b-4443-b0d6-1548e6cd17f5" />
+
 06. Frontera observada y diagnóstico
 
 La captura completa muestra código 143 (no 14). Convencionalmente 143 = 128 + 15, compatible con SIGTERM. No identifica por sí solo el emisor ni la causa; también podría ser un código explícito. No aparece END ni STATUS del caso de 20.000 millones. No se registra un resultado falso ni una contradicción matemática.
