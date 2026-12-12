@@ -75,3 +75,13 @@ pub fn capacity() -> Result<u64, String> {
     Ok(ram)
 }
 
+
+/// Resident memory of this very process (the administrator), observed, not assumed.
+pub fn own_resident() -> Result<u128, String> {
+    let s = fs::read_to_string("/proc/self/status").map_err(|e| e.to_string())?;
+    let kib: u128 = s
+        .lines()
+        .find_map(|l| l.strip_prefix("VmRSS:")?.split_whitespace().next()?.parse().ok())
+        .ok_or("VmRSS missing")?;
+    kib.checked_mul(1024).ok_or_else(|| "overflow".into())
+}
