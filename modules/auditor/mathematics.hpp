@@ -194,8 +194,31 @@ bool odd_progression_bound(const Z& N, const Z& F) {
 // ┃ N>2.                                      ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
-bool fermat_condition(const Z& N, const Z& a) {
+bool fermat_condition_original(const Z& N, const Z& a) {
     return power_mod(a,Z(N-1),N)==1;
+}
+
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ REF-01 — Structural Fermat / Fermat estructural               ┃
+// ┃ N=2^b−1, b≥2; a=2.                                            ┃
+// ┃ ord_N(2)=b: 0<r<b implies 1<2^r<N.                            ┃
+// ┃ 2^(N−1)≡1 mod N iff b divides N−1 iff 2^b≡2 mod b.            ┃
+// ┃ EN: symbolic route requires the stated representation.        ┃
+// ┃ ES: la ruta simbólica requiere la representación indicada.    ┃
+// ┃ EN: integer route checks N+1=2^b exactly; otherwise original. ┃
+// ┃ ES: la ruta entera comprueba N+1=2^b; si no, original.        ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool fermat_mersenne(const Z& b) {
+    return b >= 2 && mod(Z(power_mod(Z(2),b,b)-2),b)==0;
+}
+template<class Z>
+bool fermat_condition(const Z& N, const Z& a) {
+    if (N>2 && a==2) {
+        const auto [b,odd] = decompose_twos(Z(N+1));
+        if (odd==1) return fermat_mersenne(b);
+    }
+    return fermat_condition_original(N,a);
 }
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -557,6 +580,15 @@ template<class Factors> auto certified_factor_product(const Factors&f){return fa
 // ┃ Σ_{0≤P<p} χ(P²−4); p odd prime / primo impar. TANA TEO-13. ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z> Z character_sum(const Z&p){return sum(Z(0),p,[&](const Z&P){return Z(jacobi(Z(P*P-4),p));});}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ REF-04 — Certified character sum / Suma certificada                      ┃
+// ┃ Premise / Premisa: p is a certified odd prime / primo impar certificado. ┃
+// ┃ S(p)=−1: count y²=P²−4 via (P−y)(P+y)=4.                                 ┃
+// ┃ There are p−1 pairs; p+S(p)=p−1.                                         ┃
+// ┃ EN: never use this identity to certify an unknown p.                     ┃
+// ┃ ES: nunca usar esta identidad para certificar un p desconocido.          ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> Z character_sum_certified_prime(const Z& /*p*/){return Z(-1);}
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ LU — Lucas identities / Identidades de Lucas              ┃
 // ┃ U₂ₖ=UₖVₖ; V₂ₖ=Vₖ²−2Qᵏ; Uₖ₊₁=(PUₖ+Vₖ)/2;              ┃
@@ -568,13 +600,26 @@ template<class Z> Z lucas_double_v(const Z&V,const Z&Qk){return V*V-2*Qk;}
 template<class Z> Z lucas_add_u(const Z&P,const Z&U,const Z&V){return (P*U+V)/2;}
 template<class Z> Z lucas_add_v(const Z&D,const Z&P,const Z&U,const Z&V){return (D*U+P*V)/2;}
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ REF-03 — Modular Lucas / Lucas modular                     ┃
+// ┃ N>1 odd / impar; inv2=2^(-1) mod N.                        ┃
+// ┃ Exact integer halves / Mitades enteras exactas.            ┃
+// ┃ EN: residues preserve sums, products and exact halves.     ┃
+// ┃ ES: residuos conservan sumas, productos y mitades exactas. ┃
+// ┃ EN: original integer identities remain available.          ┃
+// ┃ ES: se conservan las identidades enteras originales.       ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> Z lucas_double_u_mod(const Z&U,const Z&V,const Z&N){return mod(Z(mod(U,N)*mod(V,N)),N);}
+template<class Z> Z lucas_double_v_mod(const Z&V,const Z&Qk,const Z&N){const Z v=mod(V,N);return mod(Z(v*v-2*mod(Qk,N)),N);}
+template<class Z> Z lucas_add_u_mod(const Z&P,const Z&U,const Z&V,const Z&N){return mod(Z(mod(Z(mod(P,N)*mod(U,N)+mod(V,N)),N)*inverse_mod(Z(2),N)),N);}
+template<class Z> Z lucas_add_v_mod(const Z&D,const Z&P,const Z&U,const Z&V,const Z&N){return mod(Z(mod(Z(mod(D,N)*mod(U,N)+mod(P,N)*mod(V,N)),N)*inverse_mod(Z(2),N)),N);}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ MR — Witness relation / Relación de testigo               ┃
 // ┃ n odd >3; n−1=2^s d; d positive odd; a mod n ∉{0,±1}.     ┃
 // ┃ a^d ≠1 and ∀0≤r<s: a^(2^r d) ≠−1 (mod n).               ┃
 // ┃ Source / Fuente: auditor_descarte.py §7B.6.                ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
-bool mr_witness_relation(
+bool mr_witness_relation_original(
     const Z& N,
     const Z& a,
     const Z& s,
@@ -590,12 +635,52 @@ bool mr_witness_relation(
                return !mr_chain(N,A,r,d);
            });
 }
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ REF-02 — Accumulated MR / MR acumulativo                ┃
+// ┃ X_0=a^d mod N; X_(r+1)=X_r² mod N.                      ┃
+// ┃ Induction / Inducción: X_r=a^(2^r d) mod N.             ┃
+// ┃ EN: exact same witness relation on its stated domain.   ┃
+// ┃ ES: misma relación de testigo en su dominio declarado.  ┃
+// ┃ EN: validate decomposition before evaluating a witness. ┃
+// ┃ ES: validar descomposición antes de evaluar un testigo. ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z>
+bool mr_witness_relation(const Z& N,const Z& a,const Z& s,const Z& d) {
+    if (N<=3 || N%2!=1 || s<1 || d<1 || d%2!=1) return false;
+    const auto [actual_s,actual_d]=decompose_twos(Z(N-1));
+    if (actual_s!=s || actual_d!=d) return false;
+    const Z A=mod(a,N);
+    if (A==0 || A==1 || A==N-1) return false;
+    Z X=power_mod(A,d,N);
+    if (X==1) return false;
+    for (Z r=0;r<s;r=r+1) {
+        if (X==N-1) return false;
+        if (r+1<s) X=mod(Z(X*X),N);
+    }
+    return true;
+}
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ Pinza — Universal exclusion / Exclusión universal        ┃
 // ┃ ∀2≤d≤B: N mod d ≠0; (B+1)²>N.                           ┃
 // ┃ Sufficient exhaustive variant / variante exhaustiva.     ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z> bool clamp_exclusion(const Z&N,const Z&B){return all(Z(2),Z(B+1),[&](const Z&d){return N%d!=0;});}
+// ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+// ┃ REF-05 — Parity exclusion / Exclusión por paridad           ┃
+// ┃ N≥2, B≥1. Exclusion of proper divisors / divisores propios. ┃
+// ┃ C=min(B,N−1); test 2, then odd d≤C.                         ┃
+// ┃ Every even divisor implies 2 divides N.                     ┃
+// ┃ Todo divisor par implica que 2 divide N.                    ┃
+// ┃ EN: original universal exclusion retained for comparison.   ┃
+// ┃ ES: exclusión universal original conservada para comparar.  ┃
+// ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+template<class Z> bool clamp_proper_exclusion(const Z&N,const Z&B){
+    if(N<2 || B<1) return false;
+    const Z C=B<N?B:Z(N-1);
+    if(C>=2 && N%2==0) return false;
+    for(Z d=3;d<=C;d=d+2) if(N%d==0) return false;
+    return true;
+}
 template<class Z> bool clamp_coverage(const Z&N,const Z&B){return (B+1)*(B+1)>N;}
 template<class Z>
 bool clamp_closure(
@@ -605,6 +690,6 @@ bool clamp_closure(
     return N >= 2 &&
            B >= 1 &&
            clamp_coverage(N,B) &&
-           clamp_exclusion(N,B);
+           clamp_proper_exclusion(N,B);
 }
 } // namespace experiment::auditor::mathematics
