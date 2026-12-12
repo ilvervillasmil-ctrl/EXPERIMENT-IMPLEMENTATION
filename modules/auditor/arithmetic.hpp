@@ -127,6 +127,7 @@ using Factors = std::vector<std::pair<Integer,Integer>>;
 Integer factor_product(const Factors&);
 template<class F> Integer sum(const Integer&a,const Integer&b,F f){
     Integer r=0; for(Integer i=a;i<b;i=i+1) r=r+f(i); return r;
+}
 template<class F>
 Integer product(
     const Integer& a,
@@ -139,7 +140,6 @@ Integer product(
         r = r*f(i);
 
     return r;
-}
 }
 template<class F> bool all(const Integer&a,const Integer&b,F f){
     for(Integer i=a;i<b;i=i+1) if(!f(i)) return false;
