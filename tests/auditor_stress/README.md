@@ -1,0 +1,8 @@
+# Extreme Magnitude Stress Test
+Independent of tests/auditor. No changes to mathematical or arithmetic files.
+
+The original root and hugeexp probes are preserved, with exact bit-length verification. Fermat compares the predicate against its structural identity; dense uses the original ext.cpp exponent-split relation with a non-Mersenne modulus. These are arithmetic tests, not primality certificates. The Fermat reference shares the mathematical identity with the refined implementation; it is not an independent generic exponentiation at extreme sizes.
+
+Default root, hugeexp and Fermat points: 1, 2, 5, 10, 15, 20, 50, 100 billion bits. Dense: 4096 to 1 million bits, because both modulus and exponent grow. These are experimental points, not motor limits. Explicit additional points may be supplied locally, e.g. `bash tests/auditor_stress/run.sh root 2000000000 3000000000`.
+
+Run manually from Actions → Auditor extreme magnitude stress → Run workflow. Separate sequential matrix jobs avoid competing for a self-hosted machine. Use a disposable runner: exhaustion can kill the process or runner. No memory or time cap is imposed by this script; GitHub and OS limits still apply. A failed case stops that mode and leaves later cases untested; other modes remain independent. Exit 1 means failed postcondition, 2 invalid arguments, 134 abort, 137 SIGKILL (not necessarily OOM). A runner loss is not a measured numerical limit. RSS includes construction, evaluation and verification. Logs are streamed to Actions; no artifact storage is required. Local logs are under results/stress. Do not run concurrently with other workloads on a shared host.
