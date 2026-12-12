@@ -1,7 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-mode=${1:?mode required}; shift
+
+# ╔══════════════════════════════════════════════════════╗
+# ║ 01. UNIVERSAL EXPERIMENTAL EXECUTION                 ║
+# ║     EJECUCIÓN EXPERIMENTAL UNIVERSAL                 ║
+# ╚══════════════════════════════════════════════════════╝
+
+if (($# == 0)); then
+    status=0
+
+    for modality in root hugeexp fermat dense; do
+        echo "BEGIN EXPERIMENT: $modality"
+
+        if bash "$0" "$modality"; then
+            echo "COMPLETED: $modality"
+        else
+            rc=$?
+            echo "INTERRUPTED: $modality status=$rc"
+            status=1
+        fi
+    done
+
+    exit "$status"
+fi
+
+mode="$1"
+shift
+
 case "$mode" in root|hugeexp|fermat|dense) ;; *) exit 2;; esac
 if (($#==0)); then
   if [[ $mode == dense ]]; then set -- 4096 50000 100000 250000 500000 1000000
