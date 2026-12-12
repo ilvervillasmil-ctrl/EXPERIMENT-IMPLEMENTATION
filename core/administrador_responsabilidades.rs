@@ -83,11 +83,17 @@ pub fn paralelismo_observado() -> Option<usize> {
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 /// T-AFA / T-EX / T-COT / T-OPT / T-PRES.
 /// Las variantes son implementaciones autorizadas por el motor, no codigo inferido.
-/// El presupuesto limita nodos visitados, no tiempo. Profundidad acotada a 128.
+/// El presupuesto limita nodos visitados, no tiempo. Pila explícita; sin profundidad fija.
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 pub fn optimizar(objetos: &[ObjetoFisico], tareas: &[Responsabilidad], presupuesto: u64)
     -> Result<Resultado, &'static str> {
-    if tareas.len() > 128 { return Err("profundidad excedida"); }
+    let mut restante = presupuesto;
+    explorar(objetos, tareas, &mut restante, |p| p.coste, true)
+}
+
+/// Presupuesto compartido; objetivo estable, minimizado sobre hojas factibles.
+fn explorar<F: FnMut(&Plan) -> u128>(objetos: &[ObjetoFisico], tareas: &[Responsabilidad],
+    restante: &mut u64, mut objetivo: F, poda_coste: bool) -> Result<Resultado, &'static str> {
     let mut recursos = BTreeMap::new();
     for o in objetos {
         if o.identidad.is_empty() || recursos.insert(o.identidad.clone(), o).is_some() {
@@ -104,10 +110,11 @@ pub fn optimizar(objetos: &[ObjetoFisico], tareas: &[Responsabilidad], presupues
             }
         }
     }
-    let mut s = Busqueda { recursos, tareas, uso: BTreeMap::new(), ruta: Vec::new(), mejor: None, restantes: presupuesto, cortado: false };
-    s.buscar(0,0);
+    let mut s = Busqueda { recursos, tareas, uso: BTreeMap::new(), ruta: Vec::new(), mejor: None, cortado: false };
+    s.buscar(restante, &mut objetivo, poda_coste)?;
     Ok(if s.cortado { Resultado::PresupuestoAgotado(s.mejor) } else { match s.mejor { Some(p) => Resultado::Optimo(p), None => Resultado::SinPlan } })
 }
+
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 // PART 4 — OPTIMIZACION Y VALIDACION DE ASIGNACIONES
 // T-AFA / T-EX / T-COT / T-OPT / T-PRES.
@@ -120,30 +127,55 @@ pub fn optimizar(objetos: &[ObjetoFisico], tareas: &[Responsabilidad], presupues
 struct Busqueda<'a> {
     recursos: BTreeMap<String, &'a ObjetoFisico>, tareas: &'a [Responsabilidad],
     uso: BTreeMap<(String,String),u64>, ruta: Vec<(String,String,String)>,
-    mejor: Option<Plan>, restantes: u64, cortado: bool,
+    mejor: Option<Plan>, cortado: bool,
 }
 
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 // PART 5 — MOTOR INTERNO DE BUSQUEDA Y ESPECIALIZACION FUNCIONAL
 // T-IRF / T-AFA / T-MAC / T-EX / T-COT / T-OPT / T-PRES.
-// Explora las asignaciones mediante busqueda recursiva con poda.
+// Explora las asignaciones mediante pila explícita con poda autorizada.
 // Evalua la compatibilidad funcional, controla las demandas acumuladas
 // y descarta las alternativas incompatibles o de coste no competitivo.
 // Conserva el mejor plan encontrado y restaura el estado de cada rama,
 // sin imponer una distribucion fisica ni una especializacion predefinida.
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 impl Busqueda<'_> {
-    fn buscar(&mut self, i: usize, coste: u128) {
-        if self.restantes == 0 { self.cortado = true; return; }
-        self.restantes -= 1;
-        if self.mejor.as_ref().is_some_and(|p| coste >= p.coste) { return; }
-        if i == self.tareas.len() { self.mejor = Some(Plan { asignaciones: self.ruta.clone(), coste }); return; }
-        let tarea = &self.tareas[i];
-        let mut variantes = tarea.variantes.clone();
-        let id = tarea.identidad.clone();
-        variantes.sort_by(|a,b| (a.coste,&a.identidad).cmp(&(b.coste,&b.identidad)));
-        for v in variantes {
-            if self.cortado { break; }
+    fn buscar<F: FnMut(&Plan) -> u128>(&mut self, restante: &mut u64,
+        objetivo: &mut F, poda_coste: bool) -> Result<(), &'static str> {
+        // Each frame owns only its cursor and undo log / cursor y restauración.
+        struct Marco { siguiente: usize, coste: u128, cambios: Vec<((String,String),u64)>, entrada: bool }
+        let orden: Vec<Vec<usize>> = self.tareas.iter().map(|t| {
+            let mut ids: Vec<_> = (0..t.variantes.len()).collect();
+            ids.sort_by(|&a,&b| (t.variantes[a].coste,&t.variantes[a].identidad).cmp(&(t.variantes[b].coste,&t.variantes[b].identidad)));
+            ids
+        }).collect();
+        let mut pila = vec![Marco { siguiente: 0, coste: 0, cambios: Vec::new(), entrada: true }];
+        let mut mejor_score = None;
+        while !pila.is_empty() {
+            let i = pila.len()-1;
+            let m = &mut pila[i];
+            let mut cerrar = false;
+            if m.entrada {
+                if *restante == 0 { self.cortado = true; break; }
+                *restante -= 1;
+                m.entrada = false;
+                if poda_coste && mejor_score.is_some_and(|v| m.coste >= v) { cerrar = true; }
+                else if i == self.tareas.len() {
+                    let p = Plan { asignaciones: self.ruta.clone(), coste: m.coste };
+                    let score = objetivo(&p);
+                    if mejor_score.map_or(true, |v| score < v) { mejor_score = Some(score); self.mejor = Some(p); }
+                    cerrar = true;
+                }
+            }
+            if cerrar || m.siguiente == orden[i].len() {
+                let m = pila.pop().unwrap();
+                if i != 0 { self.ruta.pop(); }
+                for (k,a) in m.cambios { if a == 0 { self.uso.remove(&k); } else { self.uso.insert(k,a); } }
+                continue;
+            }
+            let t = &self.tareas[i];
+            let v = &t.variantes[orden[i][m.siguiente]];
+            m.siguiente += 1;
             let o = self.recursos[&v.objeto];
             if !v.requiere.is_subset(&o.capacidades) { continue; }
             let mut cambios = Vec::new();
@@ -157,12 +189,13 @@ impl Busqueda<'_> {
                 }
             }
             if !cabe { continue; }
-            for (k,_,n) in &cambios { self.uso.insert(k.clone(),*n); }
-            self.ruta.push((id.clone(),v.objeto.clone(),v.identidad));
-            self.buscar(i+1,coste+u128::from(v.coste));
-            self.ruta.pop();
-            for (k,a,_) in cambios { if a == 0 { self.uso.remove(&k); } else { self.uso.insert(k,a); } }
+            let coste = m.coste.checked_add(u128::from(v.coste)).ok_or("overflow coste")?;
+            let mut undo = Vec::new();
+            for (k,a,n) in cambios { self.uso.insert(k.clone(),n); undo.push((k,a)); }
+            self.ruta.push((t.identidad.clone(),v.objeto.clone(),v.identidad.clone()));
+            pila.push(Marco { siguiente: 0, coste, cambios: undo, entrada: true });
         }
+        Ok(())
     }
 }
 
@@ -494,7 +527,7 @@ pub enum Naturaleza {
 /// `Naturaleza` cuando el contrato instrumental declara otra composición.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Composicion {
-    /// Máximo de ocupaciones simultáneas (RAM, VRAM).
+    /// Máximo individual: exige exclusividad temporal demostrada por el proveedor.
     MaximoSimultaneo,
     /// Suma de consumos (energía).
     Suma,
@@ -502,18 +535,18 @@ pub enum Composicion {
     AcumulacionContractual,
     /// Compatibilidad por intervalo y tasa (comunicación).
     Tasa,
-    /// Capacidad de materialización (superficie gráfica).
+    /// Máximo de materialización: exige reutilización exclusiva demostrada.
     Materializacion,
 }
 
 impl Naturaleza {
     pub fn composicion_por_defecto(self) -> Composicion {
         match self {
-            Naturaleza::Reutilizable | Naturaleza::Retenible => Composicion::MaximoSimultaneo,
+            Naturaleza::Reutilizable | Naturaleza::Retenible => Composicion::Suma,
             Naturaleza::Consumible => Composicion::Suma,
             Naturaleza::Acumulativo => Composicion::AcumulacionContractual,
             Naturaleza::Tasa => Composicion::Tasa,
-            Naturaleza::Representacional => Composicion::Materializacion,
+            Naturaleza::Representacional => Composicion::Suma,
         }
     }
 }
@@ -750,7 +783,7 @@ impl Iterator for SegmentosIter {
         if self.frontera >= self.fin || self.magnitud == 0 {
             return None;
         }
-        let sig = self.frontera.saturating_add(self.magnitud).min(self.fin);
+        let sig = self.frontera + self.magnitud.min(self.fin - self.frontera);
         let s = Segmento { inicio: self.frontera, fin: sig };
         self.frontera = sig;
         Some(s)
@@ -848,6 +881,13 @@ pub fn cap_dinamica(
     c_d
 }
 
+/// None = capacidad desconocida; Some(0) = imposibilidad bajo el modelo.
+pub fn cap_dinamica_determinada(capacidad: &CantidadesU128,
+    demanda: &BTreeMap<String, DemandaLineal>, pendiente: u128) -> Option<u128> {
+    if demanda.keys().any(|k| !capacidad.contains_key(k)) { return None; }
+    Some(cap_dinamica(capacidad, demanda, pendiente))
+}
+
 /// R-02: bytes_por_unidad = 0 ⇒ SinCotaDeclarada (no 0 ni u128::MAX).
 pub fn cap_estatica(memoria_capacidad: u128, bytes_por_unidad: u128) -> CotaCapacidad {
     if bytes_por_unidad == 0 {
@@ -923,9 +963,9 @@ pub fn memoria_buffers(w: u128, h: u128, bpp: u128, n: u128) -> Option<u128> {
 ///
 /// Sin materialización. Sin restricción artificial `b ≤ 127`.
 /// Coste: O(1).
-pub fn bits_resultado(n: u128, b: u32) -> u128 {
+pub fn bits_resultado(n: u128, b: u128) -> Option<u128> {
     if n == 0 || b == 0 {
-        return 0;
+        return Some(0);
     }
     let h = 127 - n.leading_zeros();
     let r = n - (1u128 << h);
@@ -936,17 +976,17 @@ pub fn bits_resultado(n: u128, b: u32) -> u128 {
         let resto = n & ((1u128 << b) - 1);
         q + u128::from(resto != 0)
     };
-    u128::from(b) + u128::from(h) + u128::from(r >= umbral)
+    b.checked_add(u128::from(h))?.checked_add(u128::from(r >= umbral))
 }
 
 /// Cota garantizada `b + ⌈log₂ n⌉`. Válida pero NO siempre ajustada.
 /// Ejemplo: n=3, b=1 → cota=3, real=2.
-pub fn cota_bits_resultado(n: u128, bits_por_termino: u32) -> u128 {
-    if n == 0 {
-        return 0;
+pub fn cota_bits_resultado(n: u128, bits_por_termino: u128) -> Option<u128> {
+    if n == 0 || bits_por_termino == 0 {
+        return Some(0);
     }
     let log_n = 128 - (n - 1).leading_zeros() as u128;
-    (bits_por_termino as u128) + log_n
+    bits_por_termino.checked_add(log_n)
 }
 
 // ───────────────────────────────────────────────────────────────────────────
@@ -1015,9 +1055,13 @@ pub fn optimizar_magnitud_fija(
     magnitud: u128,
     presupuesto: u64,
 ) -> Result<Resultado, &'static str> {
-    if magnitud == 0 {
-        return Err("magnitud debe ser > 0");
-    }
+    let mut restante = presupuesto;
+    optimizar_magnitud_objetivo(objetos, tareas, magnitud, &mut restante, |p| p.coste, true)
+}
+
+fn optimizar_magnitud_objetivo<F: FnMut(&Plan) -> u128>(objetos: &[ObjetoFisico], tareas: &[Responsabilidad],
+    magnitud: u128, restante: &mut u64, objetivo: F, poda_coste: bool) -> Result<Resultado, &'static str> {
+    if magnitud == 0 { return Err("magnitud debe ser > 0"); }
     let mut tareas_filtradas: Vec<Responsabilidad> = Vec::with_capacity(tareas.len());
     for t in tareas {
         let mut variantes = Vec::new();
@@ -1063,7 +1107,7 @@ pub fn optimizar_magnitud_fija(
             variantes,
         });
     }
-    optimizar(objetos, &tareas_filtradas, presupuesto)
+    explorar(objetos, &tareas_filtradas, restante, objetivo, poda_coste)
 }
 
 /// R-08: resultado de optimización con magnitudes variables.
@@ -1105,7 +1149,7 @@ where
         }
         restante -= 1;
 
-        match optimizar_magnitud_fija(objetos, tareas, m, restante) {
+        match optimizar_magnitud_objetivo(objetos, tareas, m, &mut restante, |p| objetivo(m,p), false) {
             Ok(Resultado::Optimo(p)) => {
                 let score = objetivo(m, &p);
                 if mejor.as_ref().map_or(true, |(_, _, best)| score < *best) {
@@ -1441,14 +1485,14 @@ mod pruebas_ccac {
     // ────── R-05: bits exactos sin restricción artificial ──────
     #[test]
     fn t_ccac_09_bits() {
-        assert_eq!(bits_resultado(1, 8), 8);
-        assert_eq!(bits_resultado(2, 8), 9);
-        assert_eq!(bits_resultado(0, 8), 0);
-        assert_eq!(bits_resultado(3, 1), 2);
-        assert_eq!(bits_resultado(3, 8), 10);
+        assert_eq!(bits_resultado(1, 8), Some(8));
+        assert_eq!(bits_resultado(2, 8), Some(9));
+        assert_eq!(bits_resultado(0, 8), Some(0));
+        assert_eq!(bits_resultado(3, 1), Some(2));
+        assert_eq!(bits_resultado(3, 8), Some(10));
         // Sin restricción artificial de 127:
-        assert_eq!(bits_resultado(1, 1_000_000), 1_000_000);
-        assert_eq!(bits_resultado(3, 20_000_000), 20_000_002);
+        assert_eq!(bits_resultado(1, 1_000_000), Some(1_000_000));
+        assert_eq!(bits_resultado(3, 20_000_000), Some(20_000_002));
     }
 
     // ────── R-05: cota NO siempre ajustada ──────
@@ -1698,8 +1742,8 @@ mod pruebas_ccac {
             ("energia".into(), 20),
         ]);
         let total = componer_demandas(&[&d1, &d2], &recursos).unwrap();
-        // mem: max(100, 200) = 200 (Reutilizable)
-        assert_eq!(total.get("mem"), Some(&200));
+        // Sin exclusividad demostrada: suma conservadora = 300.
+        assert_eq!(total.get("mem"), Some(&300));
         // energia: 10 + 20 = 30 (Consumible)
         assert_eq!(total.get("energia"), Some(&30));
     }
@@ -1711,7 +1755,7 @@ mod pruebas_ccac {
     }
 
     // ────── R-11: T-CCAC completa preservando estado ──────
-    struct MockContrato { total: u128 }
+    struct MockContrato { total: u128, guardado: Option<EstadoContinuo> }
 
     impl ContratoContinuidad for MockContrato {
         type Parcial = u128;
@@ -1721,6 +1765,10 @@ mod pruebas_ccac {
                 return Err("frontera > total".into());
             }
             Ok(())
+        }
+
+        fn recuperar(&self, referencia: &str) -> Result<EstadoContinuo, String> {
+            self.guardado.as_ref().filter(|e| e.referencia == referencia).cloned().ok_or_else(|| "referencia desconocida".into())
         }
 
         fn segmentos<'a>(
@@ -1763,7 +1811,9 @@ mod pruebas_ccac {
             if parcial != seg.magnitud {
                 return Err("parcial != magnitud".into());
             }
-            Ok(format!("suma={}", parcial))
+            let referencia = format!("suma={}", parcial);
+            self.guardado = Some(EstadoContinuo { referencia: referencia.clone(), .._siguiente.clone() });
+            Ok(referencia)
         }
 
         fn liberar_temporales(&mut self) -> Result<(), String> { Ok(()) }
@@ -1787,13 +1837,13 @@ mod pruebas_ccac {
             Ok(Some(()))
         }
 
-        fn liberar(&mut self, _p: ()) -> Result<(), String> { Ok(()) }
+        fn liberar(&mut self, _p: ()) -> Result<(), ((), String)> { Ok(()) }
         fn retener(&mut self, _p: ()) {}
     }
 
     #[test]
     fn r_11_tccac_completar() {
-        let mut c = MockContrato { total: 100 };
+        let mut c = MockContrato { total: 100, guardado: None };
         let mut r = MockRecursos;
         let e0 = EstadoContinuo {
             identidad: "R".into(),
@@ -1807,5 +1857,28 @@ mod pruebas_ccac {
             ResultadoContinuo::Completado(e) => assert_eq!(e.frontera, 100),
             _ => panic!("se esperaba Completado"),
         }
+    }
+}
+
+#[cfg(test)]
+mod pruebas_refinacion_quirurgica {
+    use super::*;
+    #[test]
+    fn profundidad_sin_constante() {
+        let o = ObjetoFisico { identidad: "o".into(), denominacion: "".into(), capacidades: BTreeSet::new(), disponible: BTreeMap::new() };
+        let tareas: Vec<_> = (0..129).map(|i| Responsabilidad { identidad: i.to_string(), variantes: vec![Variante { identidad: "v".into(), objeto: "o".into(), requiere: BTreeSet::new(), demanda: BTreeMap::new(), coste: 1 }] }).collect();
+        assert!(matches!(optimizar(&[o], &tareas, 130).unwrap(), Resultado::Optimo(p) if p.coste == 129));
+    }
+    #[test]
+    fn objetivo_no_monotono_en_coste() {
+        let o = ObjetoFisico { identidad: "o".into(), denominacion: "".into(), capacidades: BTreeSet::new(), disponible: BTreeMap::new() };
+        let v = |id: &str, coste| Variante { identidad: id.into(), objeto: "o".into(), requiere: BTreeSet::new(), demanda: BTreeMap::new(), coste };
+        let t = Responsabilidad { identidad: "t".into(), variantes: vec![v("a",5),v("b",6)] };
+        assert!(matches!(optimizar_constante(&[o], &[t], 1..=1, |_,p| 6-p.coste, 4).unwrap(), OptimizacionConstanteResultado::Optimo { objetivo: 0, .. }));
+    }
+    #[test]
+    fn bits_extremos() {
+        assert_eq!(bits_resultado(3,20_000_000_000), Some(20_000_000_002));
+        assert_eq!(bits_resultado(3,u128::MAX), None);
     }
 }
