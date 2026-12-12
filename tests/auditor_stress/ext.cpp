@@ -3,6 +3,13 @@
 #include <chrono>
 #include <iostream>
 #include <string>
+#include <fstream>
+#include <cstdlib>
+void phase(const char* name) {
+    std::cout << "PHASE " << name << std::endl;
+    std::ifstream f("/proc/self/status"); std::string line;
+    while (std::getline(f,line)) if(line.starts_with("VmRSS:") || line.starts_with("VmHWM:") || line.starts_with("VmSwap:")) std::cout << line << std::endl;
+}
 using namespace experiment::auditor::arithmetic;
 using namespace experiment::auditor::mathematics;
 
@@ -16,12 +23,26 @@ int main(int argc, char** argv) {
     if (b < 2 || (mode!="root" && mode!="hugeexp" && mode!="fermat" && mode!="dense")) return 2;
     std::cout << "BEGIN mode=" << mode << " bits=" << digits << std::endl;
     const auto t=std::chrono::steady_clock::now();
+    phase("construct_begin");
     const Integer n=power(Integer(2),b)-1;
+    phase("construct_end");
     bool ok=bit_length(n)==b;
     // [02] Original probes / Pruebas originales: exact postconditions.
     if (mode=="root") {
+        phase("sqrt_begin");
         const auto r=isqrt(n);
-        ok=ok && r*r<=n && (r+1)*(r+1)>n;
+        phase("sqrt_end");
+        if (std::getenv("SPARTACO_BASELINE")) {
+            phase("baseline_verify_begin");
+            ok=ok && r*r<=n && (r+1)*(r+1)>n;
+        } else {
+            phase("lower_begin");
+            { const Integer lower=r*r; ok=ok && lower<=n; }
+            phase("lower_end");
+            phase("upper_begin");
+            { const Integer next=r+1; const Integer upper=next*next; ok=ok && upper>n; }
+            phase("upper_end");
+        }
     } else if (mode=="hugeexp") {
         const auto r=power_mod(Integer(2),n,Integer(7));
         ok=ok && r==power_mod(Integer(2),mod(n,Integer(3)),Integer(7));
