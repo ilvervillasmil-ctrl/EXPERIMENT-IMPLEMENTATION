@@ -17,7 +17,6 @@ fn sync_dir(p:&Path)->Result<(),E>{File::open(p).and_then(|f|f.sync_all()).map_e
 
 fn object(path:&Path)->Result<ObjetoFisico,E>{
     let ram=observation::capacity()?;
-    // R-02/R-06 eliminados: sin límite artificial de RAM por variable de entorno
     Ok(ObjetoFisico{
         identidad:"runner".into(),
         denominacion:"Linux experimental cooperative model".into(),
@@ -42,7 +41,8 @@ impl RecursosContinuos for Resources{
         if self.held || v.objeto!=o.identidad || !v.requiere.is_subset(&o.capacidades) || !v.demanda.iter().all(|(k,d)|o.disponible.get(k).is_some_and(|c|d<=c)){return Ok(None)}
         self.held=true; println!("ADMITTED {:?}",v.demanda); Ok(Some(()))
     }
-    fn liberar(&mut self,_:())->Result<(),E>{self.held=false;println!("PERMIT_RELEASED");Ok(())}
+    // CORRECCIÓN AQUÍ: El trait espera Result<(), ((), String)>
+    fn liberar(&mut self,_:())->Result<(),((), E)>{self.held=false;println!("PERMIT_RELEASED");Ok(())}
     fn retener(&mut self,_:()){self.held=true;}
 }
 
@@ -52,7 +52,6 @@ impl Audit {
  fn stages(&self)->&[&str] {if self.mode=="root" {&["construct","sqrt","lower","upper"]} else {&["construct","compute"]}}
  fn identity(&self)->String {format!("auditor-real-v6:{}:{}",self.mode,self.bits)}
  
- // EL DOMINIO AHORA ES EL NÚMERO DE BITS MATEMÁTICOS
  fn state(&self, frontier:u128, reference:String)->EstadoContinuo {
      EstadoContinuo{
          identidad:self.identity(),
@@ -66,7 +65,6 @@ impl Audit {
  
  fn receipt(&self,f:u128)->PathBuf {self.dir.join(format!("checkpoint-{f}"))}
  
- // CALCULA LA DEMANDA PARA EL SEGMENTO "n", NO PARA EL TOTAL DE BITS
  fn demand(&self,n:u64,stage:&str)->Result<(u64,u64),E>{
   let n_bytes=n.div_ceil(8); let r_bytes=n.div_ceil(16);
   let ram=match stage {
@@ -107,7 +105,6 @@ impl ContratoContinuidad for Audit {
    let cap:CantidadesU128=o.disponible.iter().map(|(k,v)|(k.clone(),u128::from(*v))).collect();
    let pending=s.total.checked_sub(s.frontera).ok_or("frontier")?;
    
-   // Busca cuántos BITS se pueden procesar a la vez
    let n=busqueda_binaria_magnitud(pending,|n| {
     if n==0{return true}
     
@@ -122,7 +119,6 @@ impl ContratoContinuidad for Audit {
         }
     }
     
-    // CPU observada real
     let cpu_req = paralelismo_observado().unwrap_or(1) as u64; 
     
     let model=BTreeMap::from([
@@ -168,9 +164,7 @@ impl ContratoContinuidad for Audit {
   let end=s.frontera.checked_add(seg.magnitud).ok_or("frontier overflow")?;
   if end>s.total || seg.magnitud==0 || seg.variante.identidad!=format!("chunk:{}:{}",s.frontera,seg.magnitud){return Err("chunk mismatch".into())}
   
-  // Se ejecutan todas las etapas para este "trozo" de bits
   for stage in self.stages() {
-   // Se pasa seg.magnitud (el tamaño del trozo) al binario externo, no el total
    let status=Command::new("/usr/bin/time").args(["-f","elapsed=%e user=%U sys=%S RSS_KiB=%M exit=%x"]).arg(&self.exe).arg((seg.magnitud as u64).to_string()).arg(&self.mode).arg(stage).arg(&self.dir).status().map_err(err)?;
    if !status.success(){return Err(format!("auditor stage {stage} failed: {status}"))}
    
@@ -210,7 +204,6 @@ fn main()->Result<(),E>{
     let mut resources=Resources{dir,held:false};
     audit.liberar_temporales()?;
     
-    // Búsqueda eficiente del último checkpoint (O(archivos) en vez de O(bits))
     let mut max_f = 0;
     if let Ok(entries) = fs::read_dir(&audit.dir) {
         for entry in entries.flatten() {
