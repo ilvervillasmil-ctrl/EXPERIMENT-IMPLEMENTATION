@@ -32,7 +32,7 @@ Se conservan las pruebas originales en tests/auditor/. El nuevo instrumento test
 |Sistema                                    |Linux 7.0.0-1020-azure, x86_64, virtualización Microsoft / AMD-V|
 |Duración del trabajo / paso experimental   |22 min 46 s / 22 min 35 s                                       |
 
-El autor declara que no paga infraestructura adicional para este experimento. Esta declaración no es una auditoría de facturación de GitHub ni de GPT. El nombre comercial de 80 núcleos no significa que el trabajo tenga 80 núcleos asignados; la topología visible es virtual y no identifica núcleos físicos exclusivos del anfitrión. No se registró una cuota efectiva de cgroup. El cociente (tiempo usuario + sistema)/tiempo transcurrido está entre 0,9984 y 0,9996 en los cinco casos completos: aproximadamente una CPU ocupada, no decenas de núcleos trabajando en paralelo.
+
 
 03. Archivos, conexión y trazabilidad
 
