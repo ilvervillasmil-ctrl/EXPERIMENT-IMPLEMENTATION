@@ -164,3 +164,71 @@ Los nombres de nuevos archivos son propuestas, no archivos ya creados. El objeti
 12. Conclusión
 
 SPARTACO ha verificado una raíz entera sobre un operando de 15.000.000.000 bits en un entorno virtual de cuatro CPU lógicas y aproximadamente 16,76 GB de RAM. La interrupción a 20.000 millones identifica un problema operativo que debe investigarse, no un límite del dominio matemático. La arquitectura siguiente tiene ahora una línea base cuantificada para estudiar conservación, reutilización, congelamiento y continuidad adaptativa. Este documento no modifica código ni añade resultados experimentales inexistentes.
+
+
+## Experimental revision: real auditor, restored historical sweep
+
+The original sweep is retained in both runners. Larger cases after a failed case are not executed within that modality; other modalities are attempted if the runner survives. Previous specialized materialization is not a GMP benchmark. Historical original runner (SHA-256 b722335b9d12218c036a21d4d07dfb29b62dcfa4db40fdc14977cc9b1af58e55):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+# ╔══════════════════════════════════════════════════════╗
+# ║ 01. UNIVERSAL EXPERIMENTAL EXECUTION                 ║
+# ║     EJECUCIÓN EXPERIMENTAL UNIVERSAL                 ║
+# ╚══════════════════════════════════════════════════════╝
+
+if (($# == 0)); then
+    status=0
+
+    for modality in root hugeexp fermat dense; do
+        echo "BEGIN EXPERIMENT: $modality"
+
+        if bash "$0" "$modality"; then
+            echo "COMPLETED: $modality"
+        else
+            rc=$?
+            echo "INTERRUPTED: $modality status=$rc"
+            status=1
+        fi
+    done
+
+    exit "$status"
+fi
+
+mode="$1"
+shift
+
+case "$mode" in root|hugeexp|fermat|dense) ;; *) exit 2;; esac
+if (($#==0)); then
+  if [[ $mode == dense ]]; then set -- 4096 50000 100000 250000 500000 1000000
+  else set -- 1000000000 2000000000 5000000000 10000000000 15000000000 20000000000 50000000000 100000000000; fi
+fi
+mkdir -p results/stress
+exec > >(tee "results/stress/$mode.log") 2>&1
+ulimit -c 0
+B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
+A=modules/auditor; T=tests/auditor_stress
+${CXX:-g++} --version
+uname -a; lscpu; free -b
+for f in memory.max memory.current memory.events memory.swap.max cpu.max; do
+  if [[ -r /sys/fs/cgroup/$f ]]; then echo "$f=$(cat /sys/fs/cgroup/$f)"; fi
+done
+sha256sum "$A"/{arithmetic.hpp,arithmetic.cpp,mathematics.hpp} "$T"/ext.cpp "$T"/run.sh
+${CXX:-g++} -std=c++23 -O2 -Wall -Wextra -Werror -I"$A" "$T/ext.cpp" "$A/arithmetic.cpp" -lgmpxx -lgmp -o "$B/ext"
+for bits in "$@"; do
+  echo "CASE mode=$mode bits=$bits"
+  rc=0
+  /usr/bin/time -f 'elapsed=%e user=%U sys=%S RSS_KiB=%M exit=%x' "$B/ext" "$bits" "$mode" || rc=$?
+  echo "STATUS mode=$mode bits=$bits code=$rc"
+  if [[ -r /sys/fs/cgroup/memory.events ]]; then cat /sys/fs/cgroup/memory.events; fi
+  if ((rc!=0)); then echo "FRONTIER_OBSERVED mode=$mode bits=$bits code=$rc; larger cases not executed"; exit "$rc"; fi
+done
+echo "ALL_REQUESTED_CASES_COMPLETED mode=$mode"
+
+```
+
+### Additive managed revision v3
+Original direct cases and history retained. Managed root uses four independently admitted stages (construct, sqrt, lower, upper); other modes use construct and compute. Native local GMP limb checkpoints retain actual n and r, with 64-bit length, not portable across limb ABI. Demand is minimum payload, not a certified RSS bound; admission is cooperative. Resume via SPARTACO_RESUME_DIR on same ABI and trusted storage; no cryptographic payload integrity. No intra-GMP segmentation. C++23 smoke tests passed for all four modes; Rust compiler unavailable locally, extreme run pending. Previous historical timings are not comparable without accounting for checkpoint I/O.

@@ -5,6 +5,9 @@
 #include <string>
 #include <fstream>
 #include <cstdlib>
+#include <filesystem>
+#include <limits>
+#include <cstdint>
 void phase(const char* name) {
     std::cout << "PHASE " << name << std::endl;
     std::ifstream f("/proc/self/status"); std::string line;
@@ -13,14 +16,49 @@ void phase(const char* name) {
 using namespace experiment::auditor::arithmetic;
 using namespace experiment::auditor::mathematics;
 
+// Managed stages use the same auditor operations; GMP raw I/O is only transport.
+// Local GMP limb checkpoint: 64-bit count, no 2 GiB raw-format limit.
+Integer load_raw(const std::string& path) {
+    std::ifstream f(path,std::ios::binary); uint64_t count=0;
+    f.read(reinterpret_cast<char*>(&count),sizeof(count));
+    if(!f || count==0 || count>static_cast<uint64_t>(std::numeric_limits<mp_size_t>::max()) || count>static_cast<uint64_t>(std::numeric_limits<std::streamsize>::max())/sizeof(mp_limb_t)) throw std::runtime_error("invalid checkpoint count");
+    if(std::filesystem::file_size(path)!=sizeof(count)+count*sizeof(mp_limb_t)) throw std::runtime_error("invalid checkpoint length");
+    mpz_class x; auto limbs=mpz_limbs_write(x.get_mpz_t(),static_cast<mp_size_t>(count));
+    f.read(reinterpret_cast<char*>(limbs),static_cast<std::streamsize>(count*sizeof(mp_limb_t)));
+    if(!f || limbs[count-1]==0) throw std::runtime_error("invalid checkpoint payload");
+    mpz_limbs_finish(x.get_mpz_t(),static_cast<mp_size_t>(count)); return Integer(std::move(x));
+}
+void save_raw(const Integer& x,const std::string& path) {
+    std::ofstream f(path,std::ios::binary|std::ios::trunc); uint64_t count=mpz_size(x.native().get_mpz_t());
+    f.write(reinterpret_cast<const char*>(&count),sizeof(count));
+    f.write(reinterpret_cast<const char*>(mpz_limbs_read(x.native().get_mpz_t())),static_cast<std::streamsize>(count*sizeof(mp_limb_t)));
+    f.close(); if(!f) throw std::runtime_error("write checkpoint");
+}
+int managed(const Integer& b,const std::string& mode,const std::string& stage,const std::string& dir) {
+    phase((stage+"_begin").c_str()); bool ok=true;
+    if(stage=="construct") { const Integer n=power(Integer(2),b)-1; ok=bit_length(n)==b; if(ok) save_raw(n,dir+"/n.tmp"); }
+    else {
+        const Integer n=load_raw(dir+"/n.raw");
+        if(stage=="sqrt") { const auto r=isqrt(n); save_raw(r,dir+"/r.tmp"); }
+        else if(stage=="lower") { const auto r=load_raw(dir+"/r.raw"); const Integer lower=r*r; ok=lower<=n; }
+        else if(stage=="upper") { const auto r=load_raw(dir+"/r.raw"); const Integer next=r+1; const Integer upper=next*next; ok=upper>n; }
+        else if(stage=="compute" && mode=="hugeexp") { const auto r=power_mod(Integer(2),n,Integer(7)); ok=r==power_mod(Integer(2),mod(n,Integer(3)),Integer(7)); }
+        else if(stage=="compute" && mode=="fermat") { const bool actual=fermat_condition(n,Integer(2)); const bool expected=power_mod(Integer(2),b,b)==mod(Integer(2),b); ok=actual==expected; std::cout<<"fermat_condition="<<actual<<" expected="<<expected<<std::endl; }
+        else if(stage=="compute" && mode=="dense") { if(b<8)return 2; const Integer m=n-158; const auto r=power_mod(Integer(3),m-1,m); const auto half=power_mod(Integer(3),(m-1)/2,m); ok=r==mod(half*half,m); }
+        else return 2;
+    }
+    phase((stage+"_end").c_str()); return ok?0:1;
+}
+
 // [01] Exact input / Entrada exacta: no native int narrowing of bit counts.
 // N = 2^b - 1; b is an arbitrary-precision integer, not a policy limit.
 int main(int argc, char** argv) {
-    if (argc != 3) return 2;
+    if (argc != 3 && argc != 5) return 2;
     const std::string digits=argv[1], mode=argv[2];
     if (digits.empty() || digits.find_first_not_of("0123456789") != std::string::npos) return 2;
     const Integer b(digits.c_str());
     if (b < 2 || (mode!="root" && mode!="hugeexp" && mode!="fermat" && mode!="dense")) return 2;
+    if(argc==5) return managed(b,mode,argv[3],argv[4]);
     std::cout << "BEGIN mode=" << mode << " bits=" << digits << std::endl;
     const auto t=std::chrono::steady_clock::now();
     phase("construct_begin");

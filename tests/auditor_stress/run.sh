@@ -6,9 +6,22 @@ if [[ ${1:-} == --build ]]; then
   ${CXX:-g++} -std=c++23 -O2 -Wall -Wextra -Werror -I"$A" "$T/ext.cpp" "$A/arithmetic.cpp" -lgmpxx -lgmp -o "$2"
   exit
 fi
-mode=${1:-root}; if (($#)); then shift; fi
+if (($#==0)); then
+  status=0
+  for mode in root hugeexp fermat dense; do
+    bash "$T/run.sh" "$mode" || status=1
+  done
+  exit "$status"
+fi
+mode=$1; shift
 case "$mode" in root|hugeexp|fermat|dense) ;; *) exit 2;; esac
-if (($#==0)); then set -- 20000000000; if [[ $mode == dense ]]; then set -- 4096 50000; fi; fi
+if (($#==0)); then
+  if [[ $mode == dense ]]; then set -- 4096 50000 100000 250000 500000 1000000
+  else set -- 1000000000 2000000000 5000000000 10000000000 15000000000 20000000000 50000000000 100000000000; fi
+fi
+mkdir -p results/stress
+exec > >(tee -a "results/stress/$mode.log") 2>&1
+printf 'RUN %s\n' "$(date -u +%FT%TZ)"
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
 snapshot(){
   free -b
@@ -34,6 +47,6 @@ for bits in "$@"; do
   rc=0; wait "$pid" || rc=$?
   trap - TERM
   snapshot; echo "STATUS mode=$mode bits=$bits code=$rc"
-  if ((rc!=0)); then status=$rc; break; fi
+  if ((rc!=0)); then status=$rc; echo "FRONTIER_OBSERVED mode=$mode bits=$bits code=$rc; larger cases not executed"; break; fi
 done
 exit "$status"
