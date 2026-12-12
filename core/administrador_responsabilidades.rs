@@ -123,7 +123,7 @@ struct Busqueda<'a> {
     mejor: Option<Plan>, restantes: u64, cortado: bool,
 }
 
-/ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 // PART 5 — MOTOR INTERNO DE BUSQUEDA Y ESPECIALIZACION FUNCIONAL
 // T-IRF / T-AFA / T-MAC / T-EX / T-COT / T-OPT / T-PRES.
 // Explora las asignaciones mediante busqueda recursiva con poda.
@@ -131,7 +131,7 @@ struct Busqueda<'a> {
 // y descarta las alternativas incompatibles o de coste no competitivo.
 // Conserva el mejor plan encontrado y restaura el estado de cada rama,
 // sin imponer una distribucion fisica ni una especializacion predefinida.
-/ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 impl Busqueda<'_> {
     fn buscar(&mut self, i: usize, coste: u128) {
         if self.restantes == 0 { self.cortado = true; return; }
@@ -166,14 +166,14 @@ impl Busqueda<'_> {
     }
 }
 
-/ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 // PART 6 — PRUEBAS UNITARIAS DE INVARIANTES COMPUTACIONALES
 // Comprueba la invariancia nominal, la ampliacion de capacidades,
 // la seleccion de asignaciones de coste minimo y el tratamiento
 // del agotamiento del presupuesto de busqueda.
 // Evalua los limites de capacidad, las demandas desconocidas
 // y la resolucion de responsabilidades vacias.
-/ ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 
 #[cfg(test)]
 mod pruebas {
