@@ -195,7 +195,7 @@ bool odd_progression_bound(const Z& N, const Z& F) {
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
 bool fermat_condition(const Z& N, const Z& a) {
-    return mod(power(a,Z(N-1)),N)==1;
+    return power_mod(a,Z(N-1),N)==1;
 }
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -207,7 +207,7 @@ bool fermat_condition(const Z& N, const Z& a) {
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
 bool order_condition(const Z& N, const Z& a, const Z& u) {
-    return gcd(Z(power(a,u)-1),N)==1;
+    return gcd(Z(power_mod(a,u,N)-1),N)==1;
 }
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -529,7 +529,7 @@ bool mr_decomposition(const Z& N, const Z& s, const Z& d) {
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
 bool mr_initial(const Z& N, const Z& a, const Z& d) {
-    return mod(power(a,d),N)==1;
+    return power_mod(a,d,N)==1;
 }
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -541,7 +541,7 @@ bool mr_initial(const Z& N, const Z& a, const Z& d) {
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 template<class Z>
 bool mr_chain(const Z& N, const Z& a, const Z& r, const Z& d) {
-    return mod(power(a,Z(power(Z(2),r)*d)),N)==N-1;
+    return power_mod(a,Z(power(Z(2),r)*d),N)==N-1;
 }
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
