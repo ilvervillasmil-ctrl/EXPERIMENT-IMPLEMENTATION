@@ -36,7 +36,7 @@ impl RecursosContinuos for Resources{
     fn retener(&mut self,_:()){self.held=true;}
 }
 
-struct Audit { dir:PathBuf, exe:PathBuf, mode:String, bits:u64 }
+struct Audit { dir:PathBuf, exe:PathBuf, mode:String, bits:u64, seen:Option<PathBuf> }
 impl Audit {
  fn stages(&self)->&[&str] {if self.mode=="root" {&["construct","sqrt","lower","upper"]} else {&["construct","compute"]}}
  fn identity(&self)->String {format!("auditor-real-v4:{}:{}",self.mode,self.bits)}
@@ -54,7 +54,24 @@ impl Audit {
   if !["bytes","disk_bytes","cpu"].iter().all(|k|d.contains_key(*k)) || d.len()!=3 {return Err("incomplete demand declaration".into())}
   let receipt=u64::try_from(format!("{}:{next}",self.identity()).len()).map_err(err)?;
   let disk=d.get_mut("disk_bytes").ok_or("disk_bytes")?;*disk=disk.checked_add(receipt).ok_or("overflow")?;
+  // Observed physical peak of this same stage in a smaller case of this run, scaled
+  // proportionally to this magnitude. An extrapolation from a measurement, not a
+  // certified bound; it only ever raises the declared lower bound.
+  if let Some((pb,pp))=self.observed(stage){ if pb>0 && u128::from(self.bits)>=pb {
+   let proj=pp.checked_mul(u128::from(self.bits)).ok_or("overflow")?.div_ceil(pb);
+   let proj=u64::try_from(proj).map_err(err)?;
+   let b=d.get_mut("bytes").ok_or("bytes")?;
+   println!("OBSERVED_PEAK_PROJECTION stage={stage} from_bits={pb} peak_bytes={pp} projected_bytes={proj} declared_bytes={b}");
+   if proj>*b {*b=proj}
+  }}
   Ok(d)
+ }
+ fn seen_file(&self,stage:&str)->Option<PathBuf>{self.seen.as_ref().map(|p|p.join(format!("{}-{stage}",self.mode)))}
+ fn observed(&self,stage:&str)->Option<(u128,u128)>{let t=fs::read_to_string(self.seen_file(stage)?).ok()?;let mut w=t.split_whitespace();Some((w.next()?.parse().ok()?,w.next()?.parse().ok()?))}
+ fn record(&self,stage:&str,peak:u128)->Result<(),E>{
+  let Some(f)=self.seen_file(stage) else {return Ok(())};
+  if self.observed(stage).is_some_and(|(b,_)|b>u128::from(self.bits)){return Ok(())}
+  let tmp=f.with_extension("tmp");fs::write(&tmp,format!("{} {peak}",self.bits)).map_err(err)?;fs::rename(tmp,f).map_err(err)
  }
 }
 impl ContratoContinuidad for Audit {
@@ -74,17 +91,22 @@ impl ContratoContinuidad for Audit {
   let demand:BTreeMap<String,u64>=total.iter().map(|(k,v)|u64::try_from(*v).map(|x|(k.clone(),x)).map_err(err)).collect::<Result<_,_>>()?;
   let cap=o.disponible.iter().map(|(k,v)|(k.clone(),u128::from(*v))).collect();
   let model=total.iter().map(|(k,v)| (k.clone(),DemandaLineal{fijo:0,por_unidad:*v})).collect();
-  let n=cap_dinamica_determinada(&cap,&model,1).ok_or("capacity unknown")?;println!("TCCAC stage={stage} admissible={n} declared_demand_lower_bound_not_RSS_bound={demand:?}");
+  let n=cap_dinamica_determinada(&cap,&model,1).ok_or("capacity unknown")?;println!("TCCAC stage={stage} admissible={n} demand_declared_or_projected_not_certified_bound={demand:?}");
   if n==0{return Ok(None)} Ok(Some(SegmentoContinuo{magnitud:1,variante:Variante{identidad:stage.into(),objeto:o.identidad.clone(),requiere:BTreeSet::from(["auditor-real".into()]),demanda:demand,coste:0}}))})();Box::new(result.transpose().into_iter())
  }
- fn ejecutar(&mut self,s:&EstadoContinuo,seg:&SegmentoContinuo)->Result<(),E>{let stage=self.stages()[s.frontera as usize];if seg.variante.identidad!=stage{return Err("stage mismatch".into())} let status=Command::new("/usr/bin/time").args(["-f","elapsed=%e user=%U sys=%S RSS_KiB=%M exit=%x"]).arg(&self.exe).arg(self.bits.to_string()).arg(&self.mode).arg(stage).arg(&self.dir).status().map_err(err)?;if !status.success(){return Err(format!("auditor stage {stage} failed: {status}"))} Ok(())}
+ fn ejecutar(&mut self,s:&EstadoContinuo,seg:&SegmentoContinuo)->Result<(),E>{let stage=self.stages()[s.frontera as usize];if seg.variante.identidad!=stage{return Err("stage mismatch".into())} let tf=self.dir.join("time.out");let status=Command::new("/usr/bin/time").arg("-o").arg(&tf).args(["-f","elapsed=%e user=%U sys=%S RSS_KiB=%M exit=%x"]).arg(&self.exe).arg(self.bits.to_string()).arg(&self.mode).arg(stage).arg(&self.dir).status().map_err(err)?;
+  let t=fs::read_to_string(&tf).unwrap_or_default();print!("{t}");
+  if !status.success(){return Err(format!("auditor stage {stage} failed: {status}"))}
+  let kib:u128=t.split("RSS_KiB=").nth(1).and_then(|x|x.split_whitespace().next()).and_then(|x|x.parse().ok()).ok_or("peak RSS not measured")?;
+  self.record(stage,kib.checked_mul(1024).ok_or("overflow")?)}
  fn consolidar_y_congelar(&mut self,_:&EstadoContinuo,seg:&SegmentoContinuo,_:(),next:&EstadoContinuo)->Result<String,E>{
   let name=match seg.variante.identidad.as_str(){"construct"=>Some("n"),"sqrt"=>Some("r"),_=>None};
   if let Some(n)=name {let tmp=self.dir.join(format!("{n}.tmp"));File::open(&tmp).and_then(|f|f.sync_all()).map_err(err)?;fs::rename(tmp,self.dir.join(format!("{n}.raw"))).map_err(err)?;sync_dir(&self.dir)?;}
   let tmp=self.dir.join("receipt.tmp");let mut f=OpenOptions::new().create_new(true).write(true).open(&tmp).map_err(err)?;write!(f,"{}:{}",self.identity(),next.frontera).map_err(err)?;f.sync_all().map_err(err)?;drop(f);let p=self.receipt(next.frontera);fs::rename(tmp,&p).map_err(err)?;sync_dir(&self.dir)?;println!("COMMITTED frontier={}",next.frontera);p.to_str().map(str::to_owned).ok_or("path".into())}
- fn liberar_temporales(&mut self)->Result<(),E>{for n in ["receipt.tmp","n.tmp","r.tmp"]{let p=self.dir.join(n);if p.exists(){fs::remove_file(p).map_err(err)?;}}println!("TEMPORARIES_DROPPED");Ok(())}
+ fn liberar_temporales(&mut self)->Result<(),E>{for n in ["receipt.tmp","n.tmp","r.tmp","time.out"]{let p=self.dir.join(n);if p.exists(){fs::remove_file(p).map_err(err)?;}}println!("TEMPORARIES_DROPPED");Ok(())}
 }
 fn main()->Result<(),E>{let mut a=std::env::args().skip(1);let exe=PathBuf::from(a.next().ok_or("exe")?);let dir=PathBuf::from(a.next().ok_or("dir")?);let mode=a.next().ok_or("mode")?;let bits:u64=a.next().ok_or("bits")?.parse().map_err(err)?;if bits<2{return Err("bits".into())}
-fs::create_dir_all(&dir).map_err(err)?;let mut audit=Audit{dir:dir.clone(),exe,mode,bits};let mut resources=Resources{dir,held:false};audit.liberar_temporales()?;let mut initial=audit.state(0,String::new());for f in (1..=initial.total).rev(){let p=audit.receipt(f);if p.exists(){initial=recuperar_estado_continuo(&audit,&audit.state(f,p.to_str().ok_or("path")?.into()))?;break;}}
+let seen=a.next().map(PathBuf::from);if let Some(p)=&seen{fs::create_dir_all(p).map_err(err)?}
+fs::create_dir_all(&dir).map_err(err)?;let mut audit=Audit{dir:dir.clone(),exe,mode,bits,seen};let mut resources=Resources{dir,held:false};audit.liberar_temporales()?;let mut initial=audit.state(0,String::new());for f in (1..=initial.total).rev(){let p=audit.receipt(f);if p.exists(){initial=recuperar_estado_continuo(&audit,&audit.state(f,p.to_str().ok_or("path")?.into()))?;break;}}
 match tccac_completar(&mut audit,&mut resources,initial){ResultadoContinuo::Completado(s)=>{println!("COMPLETED_REAL {:?}",s);Ok(())},ResultadoContinuo::Suspendido(s)=>Err(format!("SUSPENDED frontier={}",s.frontera)),ResultadoContinuo::Interrumpido{estado,causa}=>Err(format!("INTERRUPTED frontier={} checkpoint={} cause={causa}",estado.frontera,estado.referencia))} }
 

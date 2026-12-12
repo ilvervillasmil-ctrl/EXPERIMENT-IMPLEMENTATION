@@ -74,10 +74,10 @@ set -m  # each case in its own process group, so a TERM reaches every descendant
 for bits in "$@"; do
   echo "CASE mode=$mode bits=$bits direct=$direct"; snapshot
   if ((direct)); then
-    /usr/bin/time -f 'elapsed=%e user=%U sys=%S RSS_KiB=%M exit=%x' "$B/ext" "$bits" "$mode" &
+    ( echo 1000 > /proc/self/oom_score_adj 2>/dev/null || :; exec /usr/bin/time -f 'elapsed=%e user=%U sys=%S RSS_KiB=%M exit=%x' "$B/ext" "$bits" "$mode" ) &
   else
     O=$(mktemp -d "$PWD/results/stress/case.XXXXXXXX")
-    "$B/experiment" "$B/ext" "$O/$mode-$bits" "$mode" "$bits" &
+    ( echo 1000 > /proc/self/oom_score_adj 2>/dev/null || :; exec "$B/experiment" "$B/ext" "$O/$mode-$bits" "$mode" "$bits" "$B/observed" ) &
   fi
   pid=$!
   trap 'echo "RUNNER_SIGNAL TERM"; snapshot; kill -TERM -- "-$pid" 2>/dev/null || :; wait "$pid" || :; exit 143' TERM

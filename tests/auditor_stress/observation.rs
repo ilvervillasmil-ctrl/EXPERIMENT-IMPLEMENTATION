@@ -16,6 +16,21 @@ pub fn capacity() -> Result<u64, String> {
         .checked_mul(1024)
         .ok_or("overflow")?;
 
+    // Virtual memory the kernel can really give this run: free swap is observed too.
+    let swap = info
+        .lines()
+        .find_map(|l| {
+            l.strip_prefix("SwapFree:")?
+                .split_whitespace()
+                .next()?
+                .parse::<u64>()
+                .ok()
+        })
+        .unwrap_or(0)
+        .checked_mul(1024)
+        .ok_or("overflow")?;
+    ram = ram.checked_add(swap).ok_or("overflow")?;
+
     let cg = fs::read_to_string("/proc/self/cgroup")
         .map_err(|e| e.to_string())?;
 
