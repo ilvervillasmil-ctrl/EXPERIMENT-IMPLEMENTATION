@@ -67,7 +67,7 @@ impl ContratoContinuidad for Audit {
    let o=objects.first().ok_or("no executor")?;
    let cap:CantidadesU128=o.disponible.iter().map(|(k,v)|(k.clone(),u128::from(*v))).collect();
    let pending=s.total.checked_sub(s.frontera).ok_or("frontier")?;
-   let mut demands=Vec::new(); let mut ram=0u64; let mut disk=0u64;
+   let mut demands: Vec<Cantidades> = Vec::new(); let mut ram=0u64; let mut disk=0u64;
    for stage in &self.stages()[s.frontera as usize..] {
     let (r,d)=self.demand(stage)?; ram=ram.max(r); disk=disk.checked_add(d).ok_or("disk overflow")?;
     demands.push(BTreeMap::from([("bytes".into(),ram),("disk_bytes".into(),disk),("cpu".into(),1u64)]));
