@@ -519,6 +519,7 @@ bool mr_decomposition(const Z& N, const Z& s, const Z& d) {
            d >= 1 &&
            N-1 == power(Z(2),s)*d &&
            d % 2 == 1;
+}
 
 
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
@@ -549,7 +550,7 @@ bool mr_chain(const Z& N, const Z& a, const Z& r, const Z& d) {
 // ┃ N−1=uF; F=∏ r^e. Positive u,F; certified prime factors.   ┃
 // ┃ u,F positivos; factores primos certificados. TANA §5.3.   ┃
 // ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-template<class Z> bool positive_identity(const Z&N,const Z&u,const Z&F){return u > 0 && F > 0 && N-1 == u*F;
+template<class Z> bool positive_identity(const Z&N,const Z&u,const Z&F){return u > 0 && F > 0 && N-1 == u*F;}
 template<class Factors> auto certified_factor_product(const Factors&f){return factor_product(f);}
 // ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 // ┃ F-24 — Character sum / Suma de caracteres                 ┃
