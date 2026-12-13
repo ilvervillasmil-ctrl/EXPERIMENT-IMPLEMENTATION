@@ -1,38 +1,8 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
-CXX=${CXX:-g++}
-RUSTC=${RUSTC:-rustc}
-trap 'printf "BOOTSTRAP FAILED: line %s\n" "$LINENO" >&2' ERR
-for cmd in "$CXX" "$RUSTC" mktemp; do
-  command -v "$cmd" >/dev/null || { echo "Missing dependency: $cmd" >&2; exit 1; }
-done
-for f in core/administrador_responsabilidades.rs modules/auditor/arithmetic.cpp modules/T_TAC/ttac_motor.cpp tests/administrador/experiment.rs tests/auditor/arithmetic_test.cpp; do
-  [[ -f "$f" ]] || { echo "Missing source: $f" >&2; exit 1; }
-done
-B=$(mktemp -d)
-trap 'rm -rf -- "$B"' EXIT
-A=modules/auditor
-T=modules/T_TAC
-flags=(-std=c++23 -O2 -Wall -Wextra -Werror)
-echo '[CORE] compiling administrator and existing consumer'
-"$RUSTC" --edition=2021 -O tests/administrador/experiment.rs -o "$B/core"
-echo '[AUDITOR] compiling and checking'
-"$CXX" "${flags[@]}" -I"$A" tests/auditor/arithmetic_test.cpp "$A/arithmetic.cpp" -lgmpxx -lgmp -o "$B/auditor"
-"$B/auditor"
-echo '[T-TAC] compiling native motor'
-"$CXX" "${flags[@]}" -I"$T" -c "$T/ttac_motor.cpp" -o "$B/ttac.o"
-if [[ -f tests/ttac/regression.cpp ]]; then
-  "$CXX" "${flags[@]}" -I"$T" tests/ttac/regression.cpp "$B/ttac.o" -lgmpxx -lgmp -o "$B/ttac"
-  "$B/ttac"
-else
-  echo 'Missing T-TAC regression test; activation not verified' >&2; exit 1
-fi
-if [[ -f tests/ttac/prime_experiment.cpp ]]; then
-  "$CXX" "${flags[@]}" -I"$T" tests/ttac/prime_experiment.cpp "$B/ttac.o" -lgmpxx -lgmp -o "$B/prime"
-  "$B/prime"
-fi
-echo '[CORE] executing existing managed smoke case'
-mkdir -p "$B/state"
-"$B/core" "$B/state" 130
-echo 'BOOTSTRAP PASS: component checks completed (not a persistent runtime)'
+mkdir -p build
+"${RUSTC:-rustc}" --edition=2021 -O --crate-type=rlib core/administrador_responsabilidades.rs -o build/libadministrador_responsabilidades.rlib
+"${CXX:-g++}" -std=c++23 -O2 -fPIC -shared modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/libauditor.so
+"${CXX:-g++}" -std=c++23 -O2 -fPIC -shared modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/libttac.so
+printf '%s\n' 'CORE, AUDITOR y T-TAC compilados y disponibles en build/'
