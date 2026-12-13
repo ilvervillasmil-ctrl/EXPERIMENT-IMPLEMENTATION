@@ -226,16 +226,19 @@ jobs:
           emmake make -j"$(nproc)"
           emmake make install
 
-      - name: Compilar CORE, AUDITOR y T-TAC
+      - name: Compilar AUDITOR, T-TAC y certificados
         run: |
           export GMP_WASM_PREFIX="$RUNNER_TEMP/gmp-wasm"
 
-          bash run_bootstrap --web
+          bash modules/auditor/build_wasm.sh
+          bash modules/T_TAC/build_wasm.sh
+          bash modules/certificates/build_wasm.sh
 
       - name: Preparar aplicación web
         run: |
           mkdir -p site/modules/auditor
           mkdir -p site/modules/T_TAC
+          mkdir -p site/modules/certificates
 
           cp index.html site/
 
@@ -244,7 +247,6 @@ jobs:
             modules/auditor/worker.js \
             modules/auditor/auditor_wasm.js \
             modules/auditor/auditor_wasm.wasm \
-            modules/auditor/core_pinza.wasm \
             site/modules/auditor/
 
           cp \
@@ -252,6 +254,8 @@ jobs:
             modules/T_TAC/ttac_bridge.js \
             modules/T_TAC/ttac_bridge.wasm \
             site/modules/T_TAC/
+
+          cp modules/certificates/certificates.js site/modules/certificates/
 
           touch site/.nojekyll
 
