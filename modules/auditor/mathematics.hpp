@@ -1,15 +1,198 @@
-// EXPERIMENT IMPLEMENTATION — SPARTACO / AUDITOR DESCARTE
-// Author of source mathematics / Autor de la matemática: Ilver Villasmil
-// Experimental layer / Capa experimental: mathematical relations only.
-// EN: Z denotes an exact integer domain; S denotes an exact set domain.
-// ES: Z denota un dominio entero exacto; S denota un dominio de conjuntos exacto.
-// EN: Named mathematical operations are dependent calls, resolved by a future
-// arithmetic domain through ADL. No algorithms or physical policies are supplied.
-// ES: Las operaciones matemáticas nombradas son llamadas dependientes, resueltas
-// por un futuro dominio aritmético mediante ADL. Sin algoritmos ni políticas físicas.
-// EN: All functions require their stated mathematical premises.
-// ES: Todas las funciones requieren sus premisas matemáticas declaradas.
+// # ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓                              
+// # ▓╔════════════════════════════════════════════════════════════════════╗▓
+// # ▓║                                                                    ║▓
+// # ▓║                 OM 3 3 7   /   S P A R T A C O                     ║▓
+// # ▓║          INDEPENDENT MATHEMATICAL EVIDENCE AUDITOR                 ║▓
+// # ▓║               MATHEMATICAL AUDIT BY ELIMINATION                    ║▓
+// # ▓║                  AUDITOR_DESCARTE  ·  v0.9.3                       ║▓
+// # ▓║                                                                    ║▓
+// # ▓╚════════════════════════════════════════════════════════════════════╝▓
+# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+#
+# PROJECT:             OMEGA 337 / SPARTACO SECURITY
+# COMPONENT:           INDEPENDENT EVIDENCE VERIFIER
+# MODULE:              auditor_descarte.py
+# MODULE ID:           AUDITOR_DESCARTE
+# ARCHITECTURE:        MODULAR MATHEMATICAL VERIFICATION
+#
+# AUTHOR / IP OWNER:   Ilver Villasmil
+# COPYRIGHT:           (c) 2026 Ilver Villasmil
+#
+# MODULE VERSION:      0.9.3
+# CONTRACT VERSION:    1.0
+# CONTRACT SCHEMA:     VPSI-CONTRACT-1.0
+# DEVELOPMENT STATUS:  CONTINUOUS EVOLUTION
+# VISIBILITY:          PUBLIC CANDIDATE
+# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+# ==============================================================================
+#  II. MATHEMATICAL FOUNDATION / FUNDAMENTO MATEMÁTICO
+# ==============================================================================
+#
+# For every integer N > 1:
+#
+#     PRIME(N) <=> NOT COMPOSITE(N)
+#
+# Esta equivalencia lógica no sustituye una demostración matemática.
+# La primalidad requiere evidencia suficiente para excluir rigurosamente
+# todos los casos de composición aplicables.
+#
+# The integer N is the single source of truth: every verdict is an exact
+# computation on N. Bits, digits and SHA-256(N) are derived from N alone.
+#
+# ==============================================================================
+#  III. EVIDENCE CHANNELS / VÍAS DE EVIDENCIA
+# ==============================================================================
+#
+#     [01] FACTOR    Exact nontrivial divisor: 1 < f < N, N mod f = 0
+#     [02] MODULO    Supplied moduli: 1 < m < N, N ≡ 0 (mod m)
+#     [03] PINZA     Private OM337 engine: NOT enabled in this public
+#                    distribution, never decides (see NOTE ON PINZA)
+#     [04] TD        UIS identity N = 2p + d: a mismatch is a contradiction;
+#                    a match is context only, never a primality proof
+#     [05] RESTO     Supplied divisors: 1 < r < N, N mod r = 0
+#     [06] TANA      Exact deterministic certificate chain: pinza leaf
+#                    (TEO-5), Pocklington (TEO-9), Multi-Pocklington
+#                    (TEO-12), Lucas (TEO-16 / TEO-18), ancestors (TEO-21)
+#
+# Verdict priority in combinar():
+#     TD contradiction  >  FACTOR / MODULO / RESTO (composite)
+#     >  TANA (prime)  >  insufficient evidence
+#
+# Public manual tools (same theorem functions, no private logic):
+#     FDP B1 filter, exact trial division, Miller–Rabin (deterministic
+#     for N < 2^64; for N ≥ 2^64 only compositeness witnesses), and manual
+#     Pocklington / Multi-Pocklington / Lucas steps.
+#
+# The auditor distinguishes verifiable mathematical relations from
+# declarations, labels, and unsupported claims.
+#
+# ==============================================================================
+#  IV. AUDIT STATES / ESTADOS DE AUDITORÍA
+# ==============================================================================
+#
+# Channel verdict (auditar / combinar):
+#
+#     COMPUESTO_VERIFICADO
+#         A nontrivial divisor of N has been verified.
+#
+#     PRIMO_POR_DESCARTE
+#         A complete TANA chain was verified exactly for this N: every
+#         prime factor ≤ √N is excluded.
+#
+#     EVIDENCIA_INSUFICIENTE
+#         Available evidence does not establish the required conclusion.
+#
+#     CONTRADICCION_DETECTADA
+#         A declared mathematical relationship (N = 2p + d) is inconsistent.
+#
+# Certificate verdict (verificar_certificado_tana):
+#     PRIMO_CERTIFICADO  /  CERTIFICADO_INVALIDO
+#
+# Metadata state (reported separately, never a proof):
+#     COHERENTES  /  INCOHERENTES  /  SIN_METADATOS
+#
+# Manual verification:
+#     PRIMO_DETERMINISTA, COMPUESTO_VERIFICADO, NO_PRIMO,
+#     EVIDENCIA_INSUFICIENTE, PASO_VALIDO_PREMISA_EXTERNA, PASO_RECHAZADO
+#
+# ==============================================================================
+#  V. ARCHITECTURAL BOUNDARY / LÍMITE ARQUITECTÓNICO
+# ==============================================================================
+#
+# THIS MODULE:
+#     - Receives mathematical evidence, external or internal certificates,
+#       and hand-typed integers.
+#     - Parses every integer exactly (no floats, no digit limit).
+#     - Recalculates supported arithmetic relationships exactly.
+#     - Detects inconsistencies between declared relations and N.
+#     - Confirms compositeness through verified nontrivial divisors or
+#       Miller–Rabin witnesses.
+#     - Establishes primality only through exact theorems: a TANA chain,
+#       complete trial division, Miller–Rabin with Sinclair's bases for
+#       N < 2^64, or a manual theorem step whose premises are proven.
+#     - Keeps the mathematical verdict separate from metadata, and
+#       SHA-256(N) separate from SHA-256(JSON).
+#     - Returns structured bilingual (ES / EN) audit results.
+#
+# THIS MODULE DOES NOT:
+#     - Reproduce the private discovery algorithm.
+#     - Include or import PINZA or any private OM337 engine logic.
+#     - Modify the OMEGA 337 engine.
+#     - Build, approve, or replace OM337 certificates.
+#     - Expose private optimization techniques.
+#     - Accept a declared primality state, label, or file name as proof.
+#     - Claim primality from a probabilistic test.
+#
+# ==============================================================================
+#  VI. INTEGRATION / INTEGRACIÓN
+# ==============================================================================
+#
+# PRIVATE ENGINE  /  EXTERNAL CERTIFICATE  /  HAND-TYPED N
+#             |
+#             v
+#     MATHEMATICAL EVIDENCE
+#             |
+#             v
+#      AUDITOR_DESCARTE  (public tools only)
+#             |
+#             v
+#      STRUCTURED AUDIT RESULT  (mathematical verdict + metadata state)
+#
+# Integration context:
+#     OM337  module (mathematical ecosystem)
+#     SPARTACO SECURITY FRAMEWORK modular contractual architecture
+#     VPSI-CONTRACT-1.0
+#
+# ==============================================================================
+#  VII. INTELLECTUAL PROPERTY AND LICENSE / PROPIEDAD INTELECTUAL Y LICENCIA
+# ==============================================================================
+#
+# Copyright (c) 2026 Ilver Villasmil.
+# All rights reserved except as expressly licensed.
+#
+# This component is licensed under the SPARTACO Primality Auditor Community
+# License v1.0 (see the LICENSE file in this repository).
+#
+#     FREE:        Personal, educational, and non-commercial research use.
+#     COMMERCIAL:  Commercial use, including internal use by a company,
+#                  requires a separate written commercial license.
+#     SERVICES:    Additions, maintenance, and customization are provided
+#                  only under a separate written agreement and for a fee.
+#
+# Este componente se licencia bajo la SPARTACO Primality Auditor Community
+# License v1.0 (ver el archivo LICENSE de este repositorio). El uso es libre
+# para fines personales, educativos y de investigación no comercial. El uso
+# comercial, incluido el uso interno de una empresa, requiere una licencia
+# comercial aparte.
+#
+# The private mathematical engines, optimization methods, security
+# orchestration components, and other proprietary implementations of
+# SPARTACO SECURITY, OM337, and UIS-OMEGA are NOT licensed by this license
+# and remain outside its scope.
+#
+# Third-party components keep their own licenses.
+#
+# Commercial licensing: Ilver Villasmil · Ilvervillasmil@gmail.com
+# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+# ==============================================================================
+# END OF MODULE HEADER
+# ==============================================================================
+# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 #pragma once
+#pragma once
+#include "arithmetic.hpp"
+#pragma once
+#include <charconv>
+#include <map>
+#include <stdexcept>
+#include <string>
+#include <vector>
+#include <variant>
+#include <cstdint>
+#include <string_view>
+
+
+
 namespace experiment::auditor::mathematics {
 // SHA-256 TANA.md: 504438bb629db39197bb351936109c01b7fb01702ee2ea7ae5e644aa9688c526
 // SHA-256 FDP.md: 82e773593133cb4f0d5a967c9fb4cace5ddd9caf6106c3f7f743ff6daba713bc
@@ -692,4 +875,199 @@ bool clamp_closure(
            clamp_coverage(N,B) &&
            clamp_proper_exclusion(N,B);
 }
+
+
+using Z=arithmetic::Integer;
+using wire::Json;
+using wire::Object;
+using wire::Array;
+using std::string;
+enum class EstadoAuditor { COMPUESTO_VERIFICADO, PRIMO_POR_DESCARTE,
+                          EVIDENCIA_INSUFICIENTE, CONTRADICCION_DETECTADA };
+struct Evidencia {
+    string via,afirmacion;
+    Object datos;
+    bool concluyente=false;
+    string descarte;
+};
+struct ResultadoAuditor {
+    Z n;
+    EstadoAuditor estado;
+    std::vector<Evidencia> evidencias;
+    string justificacion,motor;
+    Json json()const;
+};
+Z entero_estricto(const Json&);
+string sha256_decimal(const Z&);
+Object identidad_entero(const Z&);
+std::pair<Z,Z> lucas_uv(const Z&,const Z&,const Z&,const Z&);
+bool testigo_miller_rabin(const Z&,const Z&);
+Json FDP(const Z&);
+Json verificar_numero_manual(const Json&);
+Json verificar_paso_manual(const Json&);
+Json inspeccionar_certificado(const Json&,const string* raw=nullptr);
+Json verificar_certificado_tana(const Json&,const Z* objetivo=nullptr,const string* raw=nullptr);
+Json verificar_nodo_certificado(const Json&,const Json&,bool profundo=false);
+Evidencia via_factor(const Z&,const Json&);
+Evidencia via_modulo(const Z&,const Array&);
+Evidencia via_pinza(const Z&);
+Evidencia via_td(const Z&,const Json&,const Json&);
+Evidencia via_remainder(const Z&,const Array&);
+Evidencia via_certificado_tana(const Z&,const Json&);
+ResultadoAuditor combinar(const Z&,std::vector<Evidencia>,string motor="");
+ResultadoAuditor auditar(const Json&);
+string ejecutar(const string& metodo,const string& entrada);
+}
+extern "C" const char* auditor_call(const char* metodo,const char* entrada);
+
+
+using std::string;
+using std::string_view;
+struct Number { string value; };
+struct Json;
+using Object=std::map<string,Json>;
+using Array=std::vector<Json>;
+struct Json {
+    std::variant<std::nullptr_t,bool,Number,string,Array,Object> data=nullptr;
+    Json()=default;
+    Json(bool x):data(x){}
+    Json(Number x):data(std::move(x)){}
+    Json(size_t x):data(Number{std::to_string(x)}){}
+    Json(const char* s):data(string(s)){}
+    Json(string s):data(std::move(s)){}
+    Json(Array a):data(std::move(a)){}
+    Json(Object o):data(std::move(o)){}
+    bool null()const{return data.index()==0;}
+    bool yes()const{return data.index()==1 && std::get<bool>(data);}
+    bool object()const{return data.index()==5;}
+    bool array()const{return data.index()==4;}
+    string str()const{return data.index()==3?std::get<string>(data):"";}
+    const Array& list()const{
+        if(!array())throw std::invalid_argument("lista JSON requerida");
+        return std::get<Array>(data);
+    }
+    const Object& fields()const{
+        if(!object())throw std::invalid_argument("objeto JSON requerido");
+        return std::get<Object>(data);
+    }
+    const Json& operator[](const string& k)const{
+        static const Json none;
+        if(!object())return none;
+        auto i=fields().find(k);
+        return i==fields().end()?none:i->second;
+    }
+    string dump()const;
+};
+inline string quote(const string& s){
+    string out="\"";
+    constexpr auto hex="0123456789abcdef";
+    for(unsigned char c:s){
+        switch(c){
+        case '"':case '\\':out+='\\';out+=c;break;
+        case '\n':out+="\\n";break;
+        case '\r':out+="\\r";break;
+        case '\t':out+="\\t";break;
+        case '\b':out+="\\b";break;
+        case '\f':out+="\\f";break;
+        default:if(c<32){out+="\\u00";out+=hex[c>>4];out+=hex[c&15];}
+                else out+=c;
+        }
+    }
+    return out+'"';
+}
+inline string Json::dump()const{
+    if(null())return "null";
+    if(data.index()==1)return yes()?"true":"false";
+    if(data.index()==2)return std::get<Number>(data).value;
+    if(data.index()==3)return quote(str());
+    string s=array()?"[":"{";
+    if(array())for(auto& v:list()){if(s.size()>1)s+=',';s+=v.dump();}
+    else for(auto& [k,v]:fields()){if(s.size()>1)s+=',';s+=quote(k)+":"+v.dump();}
+    return s+(array()?"]":"}");
+}
+// Preserve numeric tokens until strict GMP conversion. Reject ambiguous duplicate keys.
+class Reader {
+    string_view s;
+    size_t i=0;
+    [[noreturn]] void fail()const{throw std::invalid_argument("JSON inválido en byte "+std::to_string(i));}
+    char peek()const{return i<s.size()?s[i]:0;}
+    bool eat(char c){if(peek()!=c)return false;++i;return true;}
+    void space(){while(eat(' ')||eat('\t')||eat('\n')||eat('\r')){}}
+    unsigned hex4(){
+        if(s.size()-i<4)fail();
+        unsigned v=0;
+        auto r=std::from_chars(s.data()+i,s.data()+i+4,v,16);
+        if(r.ec!=std::errc{}||r.ptr!=s.data()+i+4)fail();
+        i+=4;return v;
+    }
+    string text(){
+        if(!eat('"'))fail();
+        string t;
+        while(!eat('"')){
+            unsigned char c=peek();if(c<32)fail();++i;
+            if(c>=128){
+                int count=c>=194&&c<=223?1:c>=224&&c<=239?2:c>=240&&c<=244?3:0;
+                if(!count)fail();
+                t+=c;
+                for(int k=0;k<count;++k){
+                    unsigned char b=peek();
+                    if((b&192)!=128 || (!k&&((c==224&&b<160)||(c==237&&b>=160)||(c==240&&b<144)||(c==244&&b>=144))))fail();
+                    t+=b;++i;
+                }
+            }else if(c!='\\')t+=c;
+            else if(eat('u')){
+                unsigned v=hex4();
+                if(v>=0xd800&&v<=0xdbff){
+                    if(!eat('\\')||!eat('u'))fail();
+                    unsigned b=hex4();if(b<0xdc00||b>0xdfff)fail();
+                    v=65536+1024*(v-0xd800)+b-0xdc00;
+                }else if(v>=0xdc00&&v<=0xdfff)fail();
+                if(v<128)t+=char(v);
+                else{
+                    int n=v<2048?1:v<65536?2:3;
+                    t+=char((n==1?192:n==2?224:240)|(v>>(6*n)));
+                    while(n--)t+=char(128|((v>>(6*n))&63));
+                }
+            }else{
+                auto j=string_view("\"\\/bfnrt").find(peek());if(j==string_view::npos)fail();
+                t+="\"\\/\b\f\n\r\t"[j];++i;
+            }
+        }
+        return t;
+    }
+    void digits(){size_t b=i;while(peek()>='0'&&peek()<='9')++i;if(i==b)fail();}
+    Json value(unsigned depth){
+        if(depth>256)throw std::invalid_argument("JSON demasiado anidado");
+        space();
+        if(peek()=='"')return text();
+        if(eat('{')){
+            Object o;space();if(eat('}'))return o;
+            do{space();auto k=text();space();if(!eat(':'))fail();
+                if(!o.emplace(k,value(depth+1)).second)fail();
+                space();
+            }while(eat(','));
+            if(!eat('}'))fail();
+            return o;
+        }
+        if(eat('[')){
+            Array a;space();if(eat(']'))return a;
+            do{a.push_back(value(depth+1));space();}while(eat(','));
+            if(!eat(']'))fail();
+            return a;
+        }
+        if(s.substr(i,4)=="null"){i+=4;return {};}
+        if(s.substr(i,4)=="true"){i+=4;return true;}
+        if(s.substr(i,5)=="false"){i+=5;return false;}
+        size_t b=i;eat('-');if(!eat('0'))digits();
+        if(eat('.'))digits();
+        if(eat('e')||eat('E')){if(!eat('+'))eat('-');digits();}
+        return Number{string(s.substr(b,i-b))};
+    }
+public:
+    explicit Reader(string_view input):s(input){}
+    Json parse(){auto j=value(0);space();if(i!=s.size())fail();return j;}
+};
+}
+
+
 } // namespace experiment::auditor::mathematics
