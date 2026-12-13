@@ -2,7 +2,7 @@ set -euo pipefail
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-: "${GMP_WASM_PREFIX:?Indica la instalación GMP compilada para WebAssembly}"
+: "${GMP_WASM_PREFIX:?Indica la instalación GMP para WebAssembly}"
 
 em++ \
     -std=c++23 \
@@ -21,4 +21,4 @@ em++ \
     -sALLOW_MEMORY_GROWTH=1 \
     -sEXPORTED_FUNCTIONS='["_ttac_scene"]' \
     -sEXPORTED_RUNTIME_METHODS='["cwrap"]' \
-    -o ttac_native.js
+    -o ttac_bridge.js
