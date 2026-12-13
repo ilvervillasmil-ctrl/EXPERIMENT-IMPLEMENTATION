@@ -7,181 +7,179 @@
 // # ▓║                  AUDITOR_DESCARTE  ·  v0.9.3                       ║▓
 // # ▓║                                                                    ║▓
 // # ▓╚════════════════════════════════════════════════════════════════════╝▓
-# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
-#
-# PROJECT:             OMEGA 337 / SPARTACO SECURITY
-# COMPONENT:           INDEPENDENT EVIDENCE VERIFIER
-# MODULE:              auditor_descarte.py
-# MODULE ID:           AUDITOR_DESCARTE
-# ARCHITECTURE:        MODULAR MATHEMATICAL VERIFICATION
-#
-# AUTHOR / IP OWNER:   Ilver Villasmil
-# COPYRIGHT:           (c) 2026 Ilver Villasmil
-#
-# MODULE VERSION:      0.9.3
-# CONTRACT VERSION:    1.0
-# CONTRACT SCHEMA:     VPSI-CONTRACT-1.0
-# DEVELOPMENT STATUS:  CONTINUOUS EVOLUTION
-# VISIBILITY:          PUBLIC CANDIDATE
-# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
-# ==============================================================================
-#  II. MATHEMATICAL FOUNDATION / FUNDAMENTO MATEMÁTICO
-# ==============================================================================
-#
-# For every integer N > 1:
-#
-#     PRIME(N) <=> NOT COMPOSITE(N)
-#
-# Esta equivalencia lógica no sustituye una demostración matemática.
-# La primalidad requiere evidencia suficiente para excluir rigurosamente
-# todos los casos de composición aplicables.
-#
-# The integer N is the single source of truth: every verdict is an exact
-# computation on N. Bits, digits and SHA-256(N) are derived from N alone.
-#
-# ==============================================================================
-#  III. EVIDENCE CHANNELS / VÍAS DE EVIDENCIA
-# ==============================================================================
-#
-#     [01] FACTOR    Exact nontrivial divisor: 1 < f < N, N mod f = 0
-#     [02] MODULO    Supplied moduli: 1 < m < N, N ≡ 0 (mod m)
-#     [03] PINZA     Private OM337 engine: NOT enabled in this public
-#                    distribution, never decides (see NOTE ON PINZA)
-#     [04] TD        UIS identity N = 2p + d: a mismatch is a contradiction;
-#                    a match is context only, never a primality proof
-#     [05] RESTO     Supplied divisors: 1 < r < N, N mod r = 0
-#     [06] TANA      Exact deterministic certificate chain: pinza leaf
-#                    (TEO-5), Pocklington (TEO-9), Multi-Pocklington
-#                    (TEO-12), Lucas (TEO-16 / TEO-18), ancestors (TEO-21)
-#
-# Verdict priority in combinar():
-#     TD contradiction  >  FACTOR / MODULO / RESTO (composite)
-#     >  TANA (prime)  >  insufficient evidence
-#
-# Public manual tools (same theorem functions, no private logic):
-#     FDP B1 filter, exact trial division, Miller–Rabin (deterministic
-#     for N < 2^64; for N ≥ 2^64 only compositeness witnesses), and manual
-#     Pocklington / Multi-Pocklington / Lucas steps.
-#
-# The auditor distinguishes verifiable mathematical relations from
-# declarations, labels, and unsupported claims.
-#
-# ==============================================================================
-#  IV. AUDIT STATES / ESTADOS DE AUDITORÍA
-# ==============================================================================
-#
-# Channel verdict (auditar / combinar):
-#
-#     COMPUESTO_VERIFICADO
-#         A nontrivial divisor of N has been verified.
-#
-#     PRIMO_POR_DESCARTE
-#         A complete TANA chain was verified exactly for this N: every
-#         prime factor ≤ √N is excluded.
-#
-#     EVIDENCIA_INSUFICIENTE
-#         Available evidence does not establish the required conclusion.
-#
-#     CONTRADICCION_DETECTADA
-#         A declared mathematical relationship (N = 2p + d) is inconsistent.
-#
-# Certificate verdict (verificar_certificado_tana):
-#     PRIMO_CERTIFICADO  /  CERTIFICADO_INVALIDO
-#
-# Metadata state (reported separately, never a proof):
-#     COHERENTES  /  INCOHERENTES  /  SIN_METADATOS
-#
-# Manual verification:
-#     PRIMO_DETERMINISTA, COMPUESTO_VERIFICADO, NO_PRIMO,
-#     EVIDENCIA_INSUFICIENTE, PASO_VALIDO_PREMISA_EXTERNA, PASO_RECHAZADO
-#
-# ==============================================================================
-#  V. ARCHITECTURAL BOUNDARY / LÍMITE ARQUITECTÓNICO
-# ==============================================================================
-#
-# THIS MODULE:
-#     - Receives mathematical evidence, external or internal certificates,
-#       and hand-typed integers.
-#     - Parses every integer exactly (no floats, no digit limit).
-#     - Recalculates supported arithmetic relationships exactly.
-#     - Detects inconsistencies between declared relations and N.
-#     - Confirms compositeness through verified nontrivial divisors or
-#       Miller–Rabin witnesses.
-#     - Establishes primality only through exact theorems: a TANA chain,
-#       complete trial division, Miller–Rabin with Sinclair's bases for
-#       N < 2^64, or a manual theorem step whose premises are proven.
-#     - Keeps the mathematical verdict separate from metadata, and
-#       SHA-256(N) separate from SHA-256(JSON).
-#     - Returns structured bilingual (ES / EN) audit results.
-#
-# THIS MODULE DOES NOT:
-#     - Reproduce the private discovery algorithm.
-#     - Include or import PINZA or any private OM337 engine logic.
-#     - Modify the OMEGA 337 engine.
-#     - Build, approve, or replace OM337 certificates.
-#     - Expose private optimization techniques.
-#     - Accept a declared primality state, label, or file name as proof.
-#     - Claim primality from a probabilistic test.
-#
-# ==============================================================================
-#  VI. INTEGRATION / INTEGRACIÓN
-# ==============================================================================
-#
-# PRIVATE ENGINE  /  EXTERNAL CERTIFICATE  /  HAND-TYPED N
-#             |
-#             v
-#     MATHEMATICAL EVIDENCE
-#             |
-#             v
-#      AUDITOR_DESCARTE  (public tools only)
-#             |
-#             v
-#      STRUCTURED AUDIT RESULT  (mathematical verdict + metadata state)
-#
-# Integration context:
-#     OM337  module (mathematical ecosystem)
-#     SPARTACO SECURITY FRAMEWORK modular contractual architecture
-#     VPSI-CONTRACT-1.0
-#
-# ==============================================================================
-#  VII. INTELLECTUAL PROPERTY AND LICENSE / PROPIEDAD INTELECTUAL Y LICENCIA
-# ==============================================================================
-#
-# Copyright (c) 2026 Ilver Villasmil.
-# All rights reserved except as expressly licensed.
-#
-# This component is licensed under the SPARTACO Primality Auditor Community
-# License v1.0 (see the LICENSE file in this repository).
-#
-#     FREE:        Personal, educational, and non-commercial research use.
-#     COMMERCIAL:  Commercial use, including internal use by a company,
-#                  requires a separate written commercial license.
-#     SERVICES:    Additions, maintenance, and customization are provided
-#                  only under a separate written agreement and for a fee.
-#
-# Este componente se licencia bajo la SPARTACO Primality Auditor Community
-# License v1.0 (ver el archivo LICENSE de este repositorio). El uso es libre
-# para fines personales, educativos y de investigación no comercial. El uso
-# comercial, incluido el uso interno de una empresa, requiere una licencia
-# comercial aparte.
-#
-# The private mathematical engines, optimization methods, security
-# orchestration components, and other proprietary implementations of
-# SPARTACO SECURITY, OM337, and UIS-OMEGA are NOT licensed by this license
-# and remain outside its scope.
-#
-# Third-party components keep their own licenses.
-#
-# Commercial licensing: Ilver Villasmil · Ilvervillasmil@gmail.com
-# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
-# ==============================================================================
-# END OF MODULE HEADER
-# ==============================================================================
-# ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
-#pragma once
+// # ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// #
+// # PROJECT:             OMEGA 337 / SPARTACO SECURITY
+// # COMPONENT:           INDEPENDENT EVIDENCE VERIFIER
+// # MODULE:              auditor_descarte.py
+// # MODULE ID:           AUDITOR_DESCARTE
+// # ARCHITECTURE:        MODULAR MATHEMATICAL VERIFICATION
+// #
+// # AUTHOR / IP OWNER:   Ilver Villasmil
+// # COPYRIGHT:           (c) 2026 Ilver Villasmil
+// #
+// # MODULE VERSION:      0.9.3
+// # CONTRACT VERSION:    1.0
+// # CONTRACT SCHEMA:     VPSI-CONTRACT-1.0
+// # DEVELOPMENT STATUS:  CONTINUOUS EVOLUTION
+// # VISIBILITY:          PUBLIC CANDIDATE
+// # ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// # ==============================================================================
+// #  II. MATHEMATICAL FOUNDATION / FUNDAMENTO MATEMÁTICO
+// # ==============================================================================
+// #
+// # For every integer N > 1:
+// #
+// #     PRIME(N) <=> NOT COMPOSITE(N)
+// #
+// # Esta equivalencia lógica no sustituye una demostración matemática.
+// # La primalidad requiere evidencia suficiente para excluir rigurosamente
+// # todos los casos de composición aplicables.
+// #
+// # The integer N is the single source of truth: every verdict is an exact
+// # computation on N. Bits, digits and SHA-256(N) are derived from N alone.
+// #
+// # ==============================================================================
+// #  III. EVIDENCE CHANNELS / VÍAS DE EVIDENCIA
+// # ==============================================================================
+// #
+// #     [01] FACTOR    Exact nontrivial divisor: 1 < f < N, N mod f = 0
+// #     [02] MODULO    Supplied moduli: 1 < m < N, N ≡ 0 (mod m)
+// #     [03] PINZA     Private OM337 engine: NOT enabled in this public
+// #                    distribution, never decides (see NOTE ON PINZA)
+// #     [04] TD        UIS identity N = 2p + d: a mismatch is a contradiction;
+// #                    a match is context only, never a primality proof
+// #     [05] RESTO     Supplied divisors: 1 < r < N, N mod r = 0
+// #     [06] TANA      Exact deterministic certificate chain: pinza leaf
+// #                    (TEO-5), Pocklington (TEO-9), Multi-Pocklington
+// #                    (TEO-12), Lucas (TEO-16 / TEO-18), ancestors (TEO-21)
+// #
+// # Verdict priority in combinar():
+// #     TD contradiction  >  FACTOR / MODULO / RESTO (composite)
+// #     >  TANA (prime)  >  insufficient evidence
+// #
+// # Public manual tools (same theorem functions, no private logic):
+// #     FDP B1 filter, exact trial division, Miller–Rabin (deterministic
+// #     for N < 2^64; for N ≥ 2^64 only compositeness witnesses), and manual
+// #     Pocklington / Multi-Pocklington / Lucas steps.
+// #
+// # The auditor distinguishes verifiable mathematical relations from
+// # declarations, labels, and unsupported claims.
+// #
+// # ==============================================================================
+// #  IV. AUDIT STATES / ESTADOS DE AUDITORÍA
+// # ==============================================================================
+// #
+// # Channel verdict (auditar / combinar):
+// #
+// #     COMPUESTO_VERIFICADO
+// #         A nontrivial divisor of N has been verified.
+// #
+// #     PRIMO_POR_DESCARTE
+// #         A complete TANA chain was verified exactly for this N: every
+// #         prime factor ≤ √N is excluded.
+// #
+// #     EVIDENCIA_INSUFICIENTE
+// #         Available evidence does not establish the required conclusion.
+// #
+// #     CONTRADICCION_DETECTADA
+// #         A declared mathematical relationship (N = 2p + d) is inconsistent.
+// #
+// # Certificate verdict (verificar_certificado_tana):
+// #     PRIMO_CERTIFICADO  /  CERTIFICADO_INVALIDO
+// #
+// # Metadata state (reported separately, never a proof):
+// #     COHERENTES  /  INCOHERENTES  /  SIN_METADATOS
+// #
+// # Manual verification:
+// #     PRIMO_DETERMINISTA, COMPUESTO_VERIFICADO, NO_PRIMO,
+// #     EVIDENCIA_INSUFICIENTE, PASO_VALIDO_PREMISA_EXTERNA, PASO_RECHAZADO
+// #
+// # ==============================================================================
+// #  V. ARCHITECTURAL BOUNDARY / LÍMITE ARQUITECTÓNICO
+// # ==============================================================================
+// #
+// # THIS MODULE:
+// #     - Receives mathematical evidence, external or internal certificates,
+// #       and hand-typed integers.
+// #     - Parses every integer exactly (no floats, no digit limit).
+// #     - Recalculates supported arithmetic relationships exactly.
+// #     - Detects inconsistencies between declared relations and N.
+// #     - Confirms compositeness through verified nontrivial divisors or
+// #       Miller–Rabin witnesses.
+// #     - Establishes primality only through exact theorems: a TANA chain,
+// #       complete trial division, Miller–Rabin with Sinclair's bases for
+// #       N < 2^64, or a manual theorem step whose premises are proven.
+// #     - Keeps the mathematical verdict separate from metadata, and
+// #       SHA-256(N) separate from SHA-256(JSON).
+// #     - Returns structured bilingual (ES / EN) audit results.
+// #
+// # THIS MODULE DOES NOT:
+// #     - Reproduce the private discovery algorithm.
+// #     - Include or import PINZA or any private OM337 engine logic.
+// #     - Modify the OMEGA 337 engine.
+// #     - Build, approve, or replace OM337 certificates.
+// #     - Expose private optimization techniques.
+// #     - Accept a declared primality state, label, or file name as proof.
+// #     - Claim primality from a probabilistic test.
+// #
+// # ==============================================================================
+// #  VI. INTEGRATION / INTEGRACIÓN
+// # ==============================================================================
+// #
+// # PRIVATE ENGINE  /  EXTERNAL CERTIFICATE  /  HAND-TYPED N
+// #             |
+// #             v
+// #     MATHEMATICAL EVIDENCE
+// #             |
+// #             v
+// #      AUDITOR_DESCARTE  (public tools only)
+// #             |
+// #             v
+// #      STRUCTURED AUDIT RESULT  (mathematical verdict + metadata state)
+// #
+// # Integration context:
+// #     OM337  module (mathematical ecosystem)
+// #     SPARTACO SECURITY FRAMEWORK modular contractual architecture
+// #     VPSI-CONTRACT-1.0
+// #
+// # ==============================================================================
+// #  VII. INTELLECTUAL PROPERTY AND LICENSE / PROPIEDAD INTELECTUAL Y LICENCIA
+// # ==============================================================================
+// #
+// # Copyright (c) 2026 Ilver Villasmil.
+// # All rights reserved except as expressly licensed.
+// #
+// # This component is licensed under the SPARTACO Primality Auditor Community
+// # License v1.0 (see the LICENSE file in this repository).
+// #
+// #     FREE:        Personal, educational, and non-commercial research use.
+// #     COMMERCIAL:  Commercial use, including internal use by a company,
+// #                  requires a separate written commercial license.
+// #     SERVICES:    Additions, maintenance, and customization are provided
+// #                  only under a separate written agreement and for a fee.
+// #
+// # Este componente se licencia bajo la SPARTACO Primality Auditor Community
+// # License v1.0 (ver el archivo LICENSE de este repositorio). El uso es libre
+// # para fines personales, educativos y de investigación no comercial. El uso
+// # comercial, incluido el uso interno de una empresa, requiere una licencia
+// # comercial aparte.
+// #
+// # The private mathematical engines, optimization methods, security
+// # orchestration components, and other proprietary implementations of
+// # SPARTACO SECURITY, OM337, and UIS-OMEGA are NOT licensed by this license
+// # and remain outside its scope.
+// #
+// # Third-party components keep their own licenses.
+// #
+// # Commercial licensing: Ilver Villasmil · Ilvervillasmil@gmail.com
+// # ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// # ==============================================================================
+// # END OF MODULE HEADER
+// # ==============================================================================
+// # ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 #pragma once
 #include "arithmetic.hpp"
-#pragma once
 #include <charconv>
 #include <map>
 #include <stdexcept>
@@ -191,8 +189,7 @@
 #include <cstdint>
 #include <string_view>
 
-
-
+// I. Mathematical relations
 namespace experiment::auditor::mathematics {
 // SHA-256 TANA.md: 504438bb629db39197bb351936109c01b7fb01702ee2ea7ae5e644aa9688c526
 // SHA-256 FDP.md: 82e773593133cb4f0d5a967c9fb4cace5ddd9caf6106c3f7f743ff6daba713bc
@@ -876,51 +873,10 @@ bool clamp_closure(
            clamp_proper_exclusion(N,B);
 }
 
+} // namespace experiment::auditor::mathematics
 
-using Z=arithmetic::Integer;
-using wire::Json;
-using wire::Object;
-using wire::Array;
-using std::string;
-enum class EstadoAuditor { COMPUESTO_VERIFICADO, PRIMO_POR_DESCARTE,
-                          EVIDENCIA_INSUFICIENTE, CONTRADICCION_DETECTADA };
-struct Evidencia {
-    string via,afirmacion;
-    Object datos;
-    bool concluyente=false;
-    string descarte;
-};
-struct ResultadoAuditor {
-    Z n;
-    EstadoAuditor estado;
-    std::vector<Evidencia> evidencias;
-    string justificacion,motor;
-    Json json()const;
-};
-Z entero_estricto(const Json&);
-string sha256_decimal(const Z&);
-Object identidad_entero(const Z&);
-std::pair<Z,Z> lucas_uv(const Z&,const Z&,const Z&,const Z&);
-bool testigo_miller_rabin(const Z&,const Z&);
-Json FDP(const Z&);
-Json verificar_numero_manual(const Json&);
-Json verificar_paso_manual(const Json&);
-Json inspeccionar_certificado(const Json&,const string* raw=nullptr);
-Json verificar_certificado_tana(const Json&,const Z* objetivo=nullptr,const string* raw=nullptr);
-Json verificar_nodo_certificado(const Json&,const Json&,bool profundo=false);
-Evidencia via_factor(const Z&,const Json&);
-Evidencia via_modulo(const Z&,const Array&);
-Evidencia via_pinza(const Z&);
-Evidencia via_td(const Z&,const Json&,const Json&);
-Evidencia via_remainder(const Z&,const Array&);
-Evidencia via_certificado_tana(const Z&,const Json&);
-ResultadoAuditor combinar(const Z&,std::vector<Evidencia>,string motor="");
-ResultadoAuditor auditar(const Json&);
-string ejecutar(const string& metodo,const string& entrada);
-}
-extern "C" const char* auditor_call(const char* metodo,const char* entrada);
-
-
+// II. Exact JSON transport
+namespace experiment::auditor::wire {
 using std::string;
 using std::string_view;
 struct Number { string value; };
@@ -1069,5 +1025,47 @@ public:
 };
 }
 
-
-} // namespace experiment::auditor::mathematics
+// III. Audit evidence and public contracts
+namespace experiment::auditor {
+using Z=arithmetic::Integer;
+using wire::Json;
+using wire::Object;
+using wire::Array;
+using std::string;
+enum class EstadoAuditor { COMPUESTO_VERIFICADO, PRIMO_POR_DESCARTE,
+                          EVIDENCIA_INSUFICIENTE, CONTRADICCION_DETECTADA };
+struct Evidencia {
+    string via,afirmacion;
+    Object datos;
+    bool concluyente=false;
+    string descarte;
+};
+struct ResultadoAuditor {
+    Z n;
+    EstadoAuditor estado;
+    std::vector<Evidencia> evidencias;
+    string justificacion,motor;
+    Json json()const;
+};
+Z entero_estricto(const Json&);
+string sha256_decimal(const Z&);
+Object identidad_entero(const Z&);
+std::pair<Z,Z> lucas_uv(const Z&,const Z&,const Z&,const Z&);
+bool testigo_miller_rabin(const Z&,const Z&);
+Json FDP(const Z&);
+Json verificar_numero_manual(const Json&);
+Json verificar_paso_manual(const Json&);
+Json inspeccionar_certificado(const Json&,const string* raw=nullptr);
+Json verificar_certificado_tana(const Json&,const Z* objetivo=nullptr,const string* raw=nullptr);
+Json verificar_nodo_certificado(const Json&,const Json&,bool profundo=false);
+Evidencia via_factor(const Z&,const Json&);
+Evidencia via_modulo(const Z&,const Array&);
+Evidencia via_pinza(const Z&);
+Evidencia via_td(const Z&,const Json&,const Json&);
+Evidencia via_remainder(const Z&,const Array&);
+Evidencia via_certificado_tana(const Z&,const Json&);
+ResultadoAuditor combinar(const Z&,std::vector<Evidencia>,string motor="");
+ResultadoAuditor auditar(const Json&);
+string ejecutar(const string& metodo,const string& entrada);
+}
+extern "C" const char* auditor_call(const char* metodo,const char* entrada);

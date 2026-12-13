@@ -4,11 +4,10 @@
 #include <algorithm>
 #include <iterator>
 #include "mathematics.hpp"
-#include <openssl/sha.h>
-#include <algorithm>
+#include <array>
+#include <bit>
 #include <chrono>
 #include <sstream>
-namespace experiment::auditor {
 namespace experiment::auditor::arithmetic {
 // 02 — Euclidean arithmetic / Aritmética euclídea.
 Integer floor_div(const Integer&a,const Integer&b){
@@ -99,7 +98,9 @@ std::strong_ordering operator<=>(const Rational& a,const Rational& b) {
 Rational operator-(const Rational& a) {
     return {-a.numerator(),a.denominator()};
 }
+}
 
+namespace experiment::auditor {
 namespace m=mathematics;
 using namespace arithmetic;
 using std::to_string;
@@ -121,13 +122,54 @@ Z entero_estricto(const Json& x){
         throw std::invalid_argument("Se requiere un entero decimal exacto / Exact decimal integer required");
     return Z(s.c_str()+(s[0]=='+'));
 }
-static string sha(const string& s){
-    unsigned char hash[SHA256_DIGEST_LENGTH];
-    if(!SHA256(reinterpret_cast<const unsigned char*>(s.data()),s.size(),hash))
-        throw std::runtime_error("SHA-256");
-    string out;
-    for(auto b:hash){out+="0123456789abcdef"[b>>4];out+="0123456789abcdef"[b&15];}
-    return out;
+// SHA-256 for identity and metadata only. It never decides a mathematical verdict.
+static string sha(const string& input){
+    using W=std::uint32_t;
+    static constexpr W constants[64]={
+        0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+        0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+        0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+        0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+        0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+        0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+        0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+        0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
+    std::array<W,8> state{0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,
+                          0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19};
+    auto block=[&](const unsigned char* p){
+        W w[64]{};
+        for(int i=0;i<64;++i)w[i/4]=(w[i/4]<<8)|p[i];
+        for(int i=16;i<64;++i){
+            W x=w[i-15],y=w[i-2];
+            W s0=std::rotr(x,7)^std::rotr(x,18)^(x>>3);
+            W s1=std::rotr(y,17)^std::rotr(y,19)^(y>>10);
+            w[i]=w[i-16]+s0+w[i-7]+s1;
+        }
+        auto [a,b,c,d,e,f,g,h]=state;
+        for(int i=0;i<64;++i){
+            W sum1=std::rotr(e,6)^std::rotr(e,11)^std::rotr(e,25);
+            W sum0=std::rotr(a,2)^std::rotr(a,13)^std::rotr(a,22);
+            W t1=h+sum1+((e&f)^(~e&g))+constants[i]+w[i];
+            W t2=sum0+((a&b)^(a&c)^(b&c));
+            h=g;g=f;f=e;e=d+t1;d=c;c=b;b=a;a=t1+t2;
+        }
+        state[0]+=a;state[1]+=b;state[2]+=c;state[3]+=d;
+        state[4]+=e;state[5]+=f;state[6]+=g;state[7]+=h;
+    };
+    if(input.size()>UINT64_MAX/8)throw std::length_error("SHA-256");
+    auto p=reinterpret_cast<const unsigned char*>(input.data());
+    size_t left=input.size();
+    while(left>=64){block(p);p+=64;left-=64;}
+    unsigned char tail[128]{};
+    std::copy_n(p,left,tail);tail[left]=0x80;
+    size_t end=left<56?64:128;
+    auto length=std::uint64_t(input.size())*8;
+    for(int i=0;i<8;++i)tail[end-1-i]=static_cast<unsigned char>(length>>(8*i));
+    block(tail);
+    if(end==128)block(tail+64);
+    string result;
+    for(W word:state)for(int i=28;i>=0;i-=4)result+="0123456789abcdef"[(word>>i)&15];
+    return result;
 }
 string sha256_decimal(const Z& x){return sha(dec(x));}
 Object identidad_entero(const Z& x){
@@ -602,6 +644,4 @@ extern "C" const char* auditor_call(const char* method,const char* input){
         result=experiment::auditor::ejecutar(method?method:"",input?input:"");
         return result.c_str();
     }catch(...){return R"({"estado":"ERROR_EJECUCION"})";}
-}
-
 }
