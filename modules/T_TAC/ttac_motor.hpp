@@ -1,7 +1,40 @@
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓  UIS–TANA–OMEGA / SPARTACO — T-TAC
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+//
+// RESOURCE:             UNIFIED T-TAC MATHEMATICS
+// Author:               Ilver Villasmil
+// Container module:     T_TAC
+// File:                 modules/T_TAC/ttac_motor.hpp
+// Language:             C++23
+// ··────────────────────────────────────────────────────────────────────··
+// • FUNCTION
+// ··────────────────────────────────────────────────────────────────────··
+//
+// Exact arithmetic, geometry, structural reduction and representation.
+// T-TAC-01 through T-TAC-24 share one mathematical authority.
+// ··────────────────────────────────────────────────────────────────────··
+// ··────────────────────────────────────────────────────────────────────··
+// • DESIGN DECISION
+// ··────────────────────────────────────────────────────────────────────··
+//
+// No direct GMP/MPFR dependency, device access or resource policy.
+// Z must provide exact signed integer operations; bounded types are valid
+// only when every intermediate result is representable.
+// ··────────────────────────────────────────────────────────────────────··
+// ··────────────────────────────────────────────────────────────────────··
+// • CONTRACT AND COMPILATION
+// ··────────────────────────────────────────────────────────────────────··
+//
+// Integer division / and % must truncate toward zero. floor_div corrects
+// this convention for negative numerators. Rational denominators are positive.
+// Prime lists must be certified externally; local checks are not certification.
+// Exceptions indicate violated checked premises, not mathematical verdicts.
+// Header-only C++23; compile through a translation unit with an exact provider.
+// Documentation describes the existing implementation, not a full proof audit.
+// ··────────────────────────────────────────────────────────────────────··
 #pragma once
-// SPARTACO — T-TAC — Ilver Villasmil
-// modules/T_TAC/ttac_motor.hpp
-// Z: dominio entero exacto; proveedores externos.
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -18,6 +51,13 @@ inline void require(bool condition)
         throw std::domain_error("T-TAC: invalid mathematical premise");
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • abs
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// |a| = a if a >= 0, otherwise -a.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z abs(Z a)
 {
@@ -25,6 +65,13 @@ Z abs(Z a)
 }
 
 // División euclidiana: b > 0.
+// ··────────────────────────────────────────────────────────────────────··
+// • floor_div
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// b > 0; q = floor(a/b); a = bq+r, 0 <= r < b.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z floor_div(Z a, Z b)
 {
@@ -39,12 +86,26 @@ Z floor_div(Z a, Z b)
     return q;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • ceil_div
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// b > 0; ceil(a/b) = -floor(-a/b).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z ceil_div(Z a, Z b)
 {
     return -floor_div<Z>(Z(-a), b);
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • mod
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// m > 0; r = a-m floor(a/m), 0 <= r < m.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z mod(Z a, Z m)
 {
@@ -58,6 +119,13 @@ Z mod(Z a, Z m)
     return r;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • gcd
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// gcd(a,b) = gcd(|a|,|b|); gcd(a,0)=|a|. Euclidean recurrence.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z gcd(Z a, Z b)
 {
@@ -73,6 +141,13 @@ Z gcd(Z a, Z b)
     return a;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • lcm
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// lcm(a,b)=|ab|/gcd(a,b) for nonzero inputs; otherwise 0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z lcm(Z a, Z b)
 {
@@ -82,6 +157,13 @@ Z lcm(Z a, Z b)
     return abs<Z>((a / gcd<Z>(a, b)) * b);
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • power
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// e >= 0; result = base^e, including base^0=1.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z power(Z base, Z exponent)
 {
@@ -102,6 +184,13 @@ Z power(Z base, Z exponent)
     return result;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • cube
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// B^3 = B*B*B.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z cube(Z b)
 {
@@ -146,6 +235,13 @@ struct Coordinate2 {
 
 // T-TAC-01
 // n = L + x + By + B²z.
+// ··────────────────────────────────────────────────────────────────────··
+// • address
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-01. B >= 1; 0 <= x,y,z < B. n=L+x+By+B²z.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z address(Z L, Z B, Coordinate3<Z> c)
 {
@@ -158,6 +254,13 @@ Z address(Z L, Z B, Coordinate3<Z> c)
     return L + c.x + B*c.y + B*B*c.z;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • coordinates
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-01. 0 <= r=n-L < B³. x=r mod B; y=floor(r/B) mod B; z=floor(r/B²). Inverse of address.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Coordinate3<Z> coordinates(Z L, Z B, Z n)
 {
@@ -176,6 +279,13 @@ Coordinate3<Z> coordinates(Z L, Z B, Z n)
 
 // T-TAC-01 — Generalización dimensional.
 // M = product(B_i).
+// ··────────────────────────────────────────────────────────────────────··
+// • dimensional_capacity
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Proposed generalization of T-TAC-01. d>=1; B_i>=1; M=product B_i.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z dimensional_capacity(std::span<const Z> bases)
 {
@@ -192,6 +302,13 @@ Z dimensional_capacity(std::span<const Z> bases)
 }
 
 // n = L + kM + sum(x_i*w_i).
+// ··────────────────────────────────────────────────────────────────────··
+// • dimensional_address
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// w_i=product_{j<i} B_j; n=L+kM+sum x_i w_i; k>=0; 0<=x_i<B_i.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z dimensional_address(
     Z L,
@@ -224,6 +341,13 @@ struct DimensionalPosition {
     std::vector<Z> coordinates;
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • dimensional_inverse
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// s=n-L>=0; k=floor(s/M); r=s mod M; x_i=floor(r/w_i) mod B_i.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 DimensionalPosition<Z> dimensional_inverse(
     Z L,
@@ -252,6 +376,13 @@ DimensionalPosition<Z> dimensional_inverse(
 
 // T-TAC-02
 // Cada sección cúbica elemental contiene B² posiciones.
+// ··────────────────────────────────────────────────────────────────────··
+// • section_cardinality
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-02. B>=1; each elementary coordinate or equality-diagonal section has B² positions.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z section_cardinality(Z B)
 {
@@ -263,6 +394,13 @@ enum class Section {
     x, y, z, xy, xz, yz
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • in_section
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-02. Tests x=value, y=value, z=value, x=y, x=z or y=z. Caller supplies valid coordinates; diagonal tests ignore value.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 bool in_section(
     Coordinate3<Z> c,
@@ -283,6 +421,13 @@ bool in_section(
 
 // T-TAC-03
 // S(B) = B³ - max(B-2,0)³.
+// ··────────────────────────────────────────────────────────────────────··
+// • interior
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-03. I(B)=max(B-2,0)^3, B>=1.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z interior(Z B)
 {
@@ -294,6 +439,13 @@ Z interior(Z B)
     return cube<Z>(B-Z(2));
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • boundary
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-03. S(B)=B³-I(B).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z boundary(Z B)
 {
@@ -301,6 +453,13 @@ Z boundary(Z B)
 }
 
 // Generalización a dimensiones arbitrarias.
+// ··────────────────────────────────────────────────────────────────────··
+// • dimensional_boundary
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Proposed generalization: S=product B_i - product max(B_i-2,0).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z dimensional_boundary(std::span<const Z> bases)
 {
@@ -319,6 +478,13 @@ Z dimensional_boundary(std::span<const Z> bases)
 
 // T-TAC-04
 // S_0 = 1; S_k = 24k²+2.
+// ··────────────────────────────────────────────────────────────────────··
+// • concentric_layer
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-04. S(0)=1; S(k)=(2k+1)^3-(2k-1)^3=24k²+2 for k>=1.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z concentric_layer(Z k)
 {
@@ -330,6 +496,13 @@ Z concentric_layer(Z k)
     return Z(24)*k*k + Z(2);
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • layer_of
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Odd B>=1; r=(B-1)/2; k=max(|x-r|,|y-r|,|z-r|).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z layer_of(Z B, Coordinate3<Z> c)
 {
@@ -351,6 +524,13 @@ Z layer_of(Z B, Coordinate3<Z> c)
 
 // T-TAC-05
 // B_k = p^(3^k).
+// ··────────────────────────────────────────────────────────────────────··
+// • recursive_growth
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-05. p>=1, k>=0; B_k=p^(3^k), B_{k+1}=B_k³.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z recursive_growth(Z p, Z k)
 {
@@ -362,6 +542,13 @@ Z recursive_growth(Z p, Z k)
 
 // T-TAC-06
 // n' = 2L + B³ - 1 - n.
+// ··────────────────────────────────────────────────────────────────────··
+// • central_symmetry
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-06. n'=2L+B³-1-n; n in [L,L+B³). Involution.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z central_symmetry(Z L, Z B, Z n)
 {
@@ -371,6 +558,13 @@ Z central_symmetry(Z L, Z B, Z n)
     return Z(2)*L + cube(B) - Z(1) - n;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • center
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-06. Odd B: L+(B³-1)/2; even B: no single central integer position.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 std::optional<Z> center(Z L, Z B)
 {
@@ -384,6 +578,13 @@ std::optional<Z> center(Z L, Z B)
 
 // T-TAC-09
 // u = x; v = y + Bz.
+// ··────────────────────────────────────────────────────────────────────··
+// • cube_to_torus
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-09. u=x; v=y+Bz; 0<=u<B, 0<=v<B².
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Coordinate2<Z> cube_to_torus(
     Z B,
@@ -397,6 +598,13 @@ Coordinate2<Z> cube_to_torus(
     return {c.x, c.y+B*c.z};
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • torus_to_cube
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-09. x=u; y=v mod B; z=floor(v/B).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Coordinate3<Z> torus_to_cube(
     Z B,
@@ -421,6 +629,13 @@ struct OrbitalClosure {
     Z orbit_length;
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • orbital_closure
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-10. Translation by q on Z/MZ, M>0: gcd(M,q) orbits, length M/gcd(M,q).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 OrbitalClosure<Z> orbital_closure(Z M, Z q)
 {
@@ -433,6 +648,13 @@ OrbitalClosure<Z> orbital_closure(Z M, Z q)
 
 // T-TAC-07
 // r = (-L - By - B²z) mod p.
+// ··────────────────────────────────────────────────────────────────────··
+// • row_residue
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-07. r=(-L-By-B²z) mod p; B>0,p>1,0<=y,z<B.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z row_residue(Z L, Z B, Z p, Z y, Z z)
 {
@@ -444,6 +666,13 @@ Z row_residue(Z L, Z B, Z p, Z y, Z z)
     return mod<Z>(-L - B*y - B*B*z, p);
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • row_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-07. Count x in [0,B) congruent to r: 0 if r>=B, else 1+floor((B-1-r)/p).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z row_occupation(Z L, Z B, Z p, Z y, Z z)
 {
@@ -464,6 +693,13 @@ struct ModularOrientation {
     Z rhs;
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • orientation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-08. b=B mod p; b2=b² mod p; rhs=(-L) mod p.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 ModularOrientation<Z> orientation(Z L, Z B, Z p)
 {
@@ -485,6 +721,13 @@ ModularOrientation<Z> orientation(Z L, Z B, Z p)
 // Premisa externa:
 // primes contiene exactamente los primos menores que q,
 // ordenados, sin duplicados y certificados por su autoridad.
+// ··────────────────────────────────────────────────────────────────────··
+// • primorial
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-11. W_q=product_{p<q} p; empty product=1. Caller guarantees complete distinct prime base.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z primorial(std::span<const Z> primes)
 {
@@ -498,6 +741,13 @@ Z primorial(std::span<const Z> primes)
     return result;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • factorial_period
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-11. P_q=q W_q; q prime and complete smaller prime base required for family interpretation.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z factorial_period(Z q, std::span<const Z> primes)
 {
@@ -506,6 +756,13 @@ Z factorial_period(Z q, std::span<const Z> primes)
     return q * primorial(primes);
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • family_member
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// n>=q², q divides n, gcd(n/q,W_q)=1. Outside active domain returns false.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 bool family_member(
     Z n,
@@ -524,6 +781,13 @@ bool family_member(
 
 // T-TAC-12
 // Cantidad exacta de múltiplos en [L,U].
+// ··────────────────────────────────────────────────────────────────────··
+// • multiples
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-12. Inclusive [L,U]: floor(U/q)-floor((L-1)/q); empty interval returns 0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z multiples(Z q, Z L, Z U)
 {
@@ -538,6 +802,13 @@ Z multiples(Z q, Z L, Z U)
 
 // T-TAC-13
 // P | Q => (n mod Q) mod P = n mod P.
+// ··────────────────────────────────────────────────────────────────────··
+// • primorial_projection
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-13. P,Q>0; P divides Q; (n mod Q) mod P=n mod P.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z primorial_projection(Z n, Z P, Z Q)
 {
@@ -549,6 +820,13 @@ Z primorial_projection(Z n, Z P, Z Q)
 
 // T-TAC-14
 // phi(P) = product(p - 1).
+// ··────────────────────────────────────────────────────────────────────··
+// • residual_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-14. phi(W)=product(p-1), for distinct prime factors.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z residual_occupation(std::span<const Z> primes)
 {
@@ -562,6 +840,13 @@ Z residual_occupation(std::span<const Z> primes)
     return result;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • residual_density
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-14. rho=phi(W)/W, exact rational.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> residual_density(std::span<const Z> primes)
 {
@@ -574,6 +859,13 @@ Rational<Z> residual_density(std::span<const Z> primes)
 // T-TAC-15
 // Intersección modular mediante mcm.
 // Para primos distintos coincide con su producto.
+// ··────────────────────────────────────────────────────────────────────··
+// • intersection_modulus
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-15. Q=lcm(m_i), m_i>0; empty list gives 1.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z intersection_modulus(std::span<const Z> moduli)
 {
@@ -587,6 +879,13 @@ Z intersection_modulus(std::span<const Z> moduli)
     return m;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • modular_intersection
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-15. All m_i divide n iff lcm(m_i) divides n.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 bool modular_intersection(
     Z n,
@@ -596,6 +895,13 @@ bool modular_intersection(
 }
 
 // Inversión modular exacta.
+// ··────────────────────────────────────────────────────────────────────··
+// • modular_inverse
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// m>1. Returns a^(-1) mod m iff gcd(a,m)=1; otherwise nullopt.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 std::optional<Z> modular_inverse(Z a, Z m)
 {
@@ -627,6 +933,13 @@ std::optional<Z> modular_inverse(Z a, Z m)
 
 // T-TAC-16
 // A + alpha*i + beta*j ≡ 0 (mod p).
+// ··────────────────────────────────────────────────────────────────────··
+// • section_incidence
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-16. A+alpha*i+beta*j congruent to 0 mod p.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 bool section_incidence(
     Z A, Z alpha, Z beta,
@@ -637,6 +950,13 @@ bool section_incidence(
     return mod<Z>(A + alpha*i + beta*j, p) == Z(0);
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • section_residue
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-16. If gcd(alpha,p)=1, i= -alpha^(-1)(A+beta*j) mod p. Nullopt means no inverse, not necessarily no solutions.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 std::optional<Z> section_residue(
     Z A, Z alpha, Z beta,
@@ -670,6 +990,13 @@ std::optional<Z> section_residue(
 
 // T-TAC-17
 // C(d) = floor(b/d) - floor((a-1)/d).
+// ··────────────────────────────────────────────────────────────────────··
+// • divisor_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-17. C(d)=floor(b/d)-floor((a-1)/d) for a<=b,d>0; empty interval gives 0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z divisor_occupation(Z a, Z b, Z d)
 {
@@ -680,6 +1007,13 @@ Z divisor_occupation(Z a, Z b, Z d)
 
 // Anulación estructural hereditaria.
 // C(d)=0 => C(dp)=0 para todo p entero positivo.
+// ··────────────────────────────────────────────────────────────────────··
+// • hereditary_annulment
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-17. Tests C(d)=0; since multiples of dm are a subset of multiples of d, C(dm)=0 for m>=1.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 bool hereditary_annulment(Z a, Z b, Z d)
 {
@@ -692,6 +1026,13 @@ bool hereditary_annulment(Z a, Z b, Z d)
 // H(a,b,W) = sum_{d|W} mu(d)*C(d).
 //
 // Premisa: la base contiene primos distintos.
+// ··────────────────────────────────────────────────────────────────────··
+// • mobius_branch
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-18. Signed subset expansion from divisor d and suffix i; prune C(d)=0. Caller supplies valid suffix and distinct primes.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z mobius_branch(
     Z a,
@@ -724,6 +1065,13 @@ Z mobius_branch(
     return result;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • mobius_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-18. H=sum_{d|W} mu(d) C(d), W squarefree.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z mobius_occupation(
     Z a,
@@ -749,6 +1097,13 @@ struct ReducedState {
     bool operator==(const ReducedState&) const = default;
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • reduce_state
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-19. (i,A,B)=(i,floor((a-1)/d),floor(b/d)); equivalence is relative to a fixed prime suffix.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 ReducedState<Z> reduce_state(
     Z a,
@@ -775,6 +1130,15 @@ ReducedState<Z> reduce_state(
 // F(r,A,B) = B-A.
 //
 // El índice de implementación comienza en cero.
+// ··────────────────────────────────────────────────────────────────────··
+// • structural_recurrence
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-20. F(i,A,B)=F(i+1,A,B)-F(i+1,floor(A/p_i),floor(B/p_i)).
+// F(i,A,A)=0; F(r,A,B)=B-A with zero-based indexing and r=prime count.
+// Distinct primes are essential: p_j divides p_i*m iff p_j divides m for j>i.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z structural_recurrence(
     std::span<const Z> primes,
@@ -814,6 +1178,13 @@ Z structural_recurrence(
     return total-excluded;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • reduced_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-20. H(a,b,W)=F(0,a-1,b), inclusive interval.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z reduced_occupation(
     Z a,
@@ -831,6 +1202,13 @@ Z reduced_occupation(
 
 // T-TAC-12
 // Ocupación exacta de la familia q en [L,U].
+// ··────────────────────────────────────────────────────────────────────··
+// • family_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-12. a=max(q,ceil(L/q)); b=floor(U/q); count coprime to W_q in [a,b].
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z family_occupation(
     Z q,
@@ -894,6 +1272,13 @@ struct Extension {
 
 // T-TAC-21
 // n-L = kM+r.
+// ··────────────────────────────────────────────────────────────────────··
+// • extend
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21. s=n-L>=0; M>0; k=floor(s/M); r=s mod M.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Extension<Z> extend(Z L, Z M, Z n)
 {
@@ -905,6 +1290,13 @@ Extension<Z> extend(Z L, Z M, Z n)
     return {s/M, mod(s, M)};
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • recover
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21. n=L+kM+r, k>=0,0<=r<M.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z recover(Z L, Z M, Extension<Z> e)
 {
@@ -916,6 +1308,13 @@ Z recover(Z L, Z M, Extension<Z> e)
     return L+e.cycle*M+e.residue;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • cycle_interval
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21. I_k=[L+kM,L+(k+1)M).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Interval<Z> cycle_interval(Z L, Z M, Z k)
 {
@@ -930,6 +1329,13 @@ Interval<Z> cycle_interval(Z L, Z M, Z k)
 
 // T-TAC-21.1
 // P | M => invariancia modular entre ciclos.
+// ··────────────────────────────────────────────────────────────────────··
+// • modular_conservation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.1. P divides M iff a cycle shift by M preserves residue mod P.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 bool modular_conservation(Z M, Z P)
 {
@@ -941,6 +1347,13 @@ bool modular_conservation(Z M, Z P)
 
 // T-TAC-21.2
 // T = P/gcd(M,P).
+// ··────────────────────────────────────────────────────────────────────··
+// • cycle_period
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.2. Minimum positive cycle count T=P/gcd(M,P).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z cycle_period(Z M, Z P)
 {
@@ -952,6 +1365,13 @@ Z cycle_period(Z M, Z P)
 
 // T-TAC-21.3
 // Redimensionamiento conservativo.
+// ··────────────────────────────────────────────────────────────────────··
+// • resize
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.3. Recover n then divide n-L by new_M; identity is unchanged.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Extension<Z> resize(
     Z L,
@@ -966,6 +1386,13 @@ Extension<Z> resize(
 
 // T-TAC-21.4
 // J_j = [L+floor(jK/V), L+floor((j+1)K/V)).
+// ··────────────────────────────────────────────────────────────────────··
+// • partition
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.4. J_j=[L+floor(jK/V),L+floor((j+1)K/V)); K>=0,V>0,0<=j<V. Disjoint union covers [L,L+K).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Interval<Z> partition(Z L, Z K, Z V, Z j)
 {
@@ -980,6 +1407,13 @@ Interval<Z> partition(Z L, Z K, Z V, Z j)
 }
 
 // Inversa exacta de la partición.
+// ··────────────────────────────────────────────────────────────────────··
+// • partition_index
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.4. j=floor(((n-L+1)V-1)/K); K>0 and n in [L,L+K).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z partition_index(Z L, Z K, Z V, Z n)
 {
@@ -991,6 +1425,13 @@ Z partition_index(Z L, Z K, Z V, Z n)
 }
 
 // Refinamiento conservativo de cualquier región.
+// ··────────────────────────────────────────────────────────────────────··
+// • refine
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Partition a half-open region into subdivisions; sum of child cardinalities equals parent cardinality.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Interval<Z> refine(
     Interval<Z> region,
@@ -1014,6 +1455,13 @@ struct ExtendedGeometry {
     Coordinate2<Z> torus;
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • extended_geometry
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.5. M=B³; n=L+kM+r; r=x+By+B²z=u+Bv.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 ExtendedGeometry<Z> extended_geometry(
     Z L,
@@ -1039,6 +1487,13 @@ ExtendedGeometry<Z> extended_geometry(
 // T-TAC-21.6
 // Longitud binaria exacta del índice.
 // Convención matemática original: b(0)=0.
+// ··────────────────────────────────────────────────────────────────────··
+// • index_bits
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-21.6. b(0)=0 (index convention); b(k)=floor(log2 k)+1 for k>0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z index_bits(Z k)
 {
@@ -1056,6 +1511,13 @@ Z index_bits(Z k)
 
 // T-TAC-22.1
 // Identidad conservada en representación lineal.
+// ··────────────────────────────────────────────────────────────────────··
+// • planar_address
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.1. n-L=jC+c; 0<=c<C.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Extension<Z> planar_address(Z L, Z C, Z n)
 {
@@ -1064,6 +1526,13 @@ Extension<Z> planar_address(Z L, Z C, Z n)
 
 // T-TAC-22.2
 // J = max(0,V-|delta|).
+// ··────────────────────────────────────────────────────────────────────··
+// • common_positions
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.2. Equal-length windows shifted by delta: overlap=max(0,V-|delta|).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z common_positions(Z V, Z delta)
 {
@@ -1077,6 +1546,13 @@ Z common_positions(Z V, Z delta)
     return V-d;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • conserved_residues
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.2. V if delta congruent to 0 mod m, otherwise 0; compares aligned positions.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z conserved_residues(Z V, Z m, Z delta)
 {
@@ -1088,6 +1564,13 @@ Z conserved_residues(Z V, Z m, Z delta)
 
 // T-TAC-22.3
 // Q | B => n ≡ L+x (mod Q).
+// ··────────────────────────────────────────────────────────────────────··
+// • modular_reduction
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.3. Q divides B implies n congruent to L+x mod Q.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z modular_reduction(Z L, Z B, Z Q, Z x)
 {
@@ -1104,6 +1587,13 @@ Z modular_reduction(Z L, Z B, Z Q, Z x)
 //
 // Premisa: intervalo formado por h periodos completos,
 // situado dentro del dominio activo de la familia.
+// ··────────────────────────────────────────────────────────────────────··
+// • periodic_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.4. O_q=h phi(W_q) for h complete periods within active family domain.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z periodic_occupation(
     Z h,
@@ -1116,6 +1606,13 @@ Z periodic_occupation(
 
 // T-TAC-22.5
 // Q = lcm(P_1,...,P_r).
+// ··────────────────────────────────────────────────────────────────────··
+// • joint_period
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.5. Q=lcm(P_i).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z joint_period(std::span<const Z> periods)
 {
@@ -1129,6 +1626,13 @@ Z joint_period(std::span<const Z> periods)
     return Q;
 }
 
+// ··────────────────────────────────────────────────────────────────────··
+// • minimum_joint_cycle
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.5. T=Q/gcd(Q,M).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z minimum_joint_cycle(
     Z M,
@@ -1144,6 +1648,13 @@ Z minimum_joint_cycle(
 // T-TAC-22.6
 // Cota inferior de la máxima multiplicidad,
 // para una asignación total de M elementos a P posiciones.
+// ··────────────────────────────────────────────────────────────────────··
+// • minimum_maximum_multiplicity
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.6. Total assignment of M elements to P>0 positions implies max occupancy >=ceil(M/P).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z minimum_maximum_multiplicity(Z M, Z P)
 {
@@ -1158,6 +1669,13 @@ Z minimum_maximum_multiplicity(Z M, Z P)
 //
 // La igualdad se aplica al estado suficiente completo.
 // No a una identidad matemática aislada.
+// ··────────────────────────────────────────────────────────────────────··
+// • equivalent
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.7. Tests state equality; reuse requires complete sufficient state and deterministic transform. Not a proof of sufficiency.
+// ··────────────────────────────────────────────────────────────────────··
 template<class State>
 bool equivalent(const State& a, const State& b)
 {
@@ -1169,6 +1687,13 @@ bool equivalent(const State& a, const State& b)
 // con beta unidades de almacenamiento por posición.
 //
 // RGBA8 es el caso particular beta=4 bytes.
+// ··────────────────────────────────────────────────────────────────────··
+// • compact_volume
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-22.8. V=FWH beta; beta=4 bytes for RGBA8. Compact payload only, excludes metadata and padding.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z compact_volume(Z F, Z W, Z H, Z beta)
 {
@@ -1186,6 +1711,13 @@ Z compact_volume(Z F, Z W, Z H, Z beta)
 
 // Correspondencia exacta del centro de una posición
 // sobre una extensión virtual.
+// ··────────────────────────────────────────────────────────────────────··
+// • normalized_center
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Proposed refinement. u_i=(2i+1)/(2N), N>0,0<=i<N.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> normalized_center(Z i, Z N)
 {
@@ -1199,6 +1731,13 @@ Rational<Z> normalized_center(Z i, Z N)
 }
 
 // x_i = a + (2i+1)*length/(2N).
+// ··────────────────────────────────────────────────────────────────────··
+// • virtual_center
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// x_i=a+(2i+1)length/(2N); length,N>0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> virtual_center(
     Z a,
@@ -1217,6 +1756,13 @@ Rational<Z> virtual_center(
 }
 
 // Direccionamiento directo normalizado.
+// ··────────────────────────────────────────────────────────────────────··
+// • normalized_address
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// u=(n-L)/K, K>0,n in [L,L+K).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> normalized_address(Z L, Z K, Z n)
 {
@@ -1243,6 +1789,13 @@ struct Occupation {
 };
 
 // Premisa: las regiones son disjuntas.
+// ··────────────────────────────────────────────────────────────────────··
+// • consolidate
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// O=sum O_i; K=sum K_i; 0<=O_i<=K_i. Regions must be disjoint; density O/K only for K>0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Occupation<Z> consolidate(
     std::span<const Occupation<Z>> regions)
@@ -1266,6 +1819,13 @@ Occupation<Z> consolidate(
 //
 // C = 2^b-1.
 // c = floor((2CO+K)/(2K)).
+// ··────────────────────────────────────────────────────────────────────··
+// • quantize
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// C=2^b-1; c=floor((2CO+K)/(2K)); b>0,K>0,0<=O<=K. Nearest, ties upward; |c/C-O/K|<=1/(2C).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z quantize(Z O, Z K, Z b)
 {
@@ -1290,6 +1850,13 @@ struct DifferentialRegion {
     Z leaving;
 };
 
+// ··────────────────────────────────────────────────────────────────────··
+// • differential_region
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// C=max(0,W-|dx|)max(0,H-|dy|); entering=leaving=WH-C. Integer translation, fixed scale, invariant content.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 DifferentialRegion<Z> differential_region(
     Z W, Z H,
@@ -1313,6 +1880,13 @@ DifferentialRegion<Z> differential_region(
 
 // Diferencia entre dos estados discretos.
 // No determina cómo deben transferirse.
+// ··────────────────────────────────────────────────────────────────────··
+// • changed_positions
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Delta={i: before_i != after_i}; returns |Delta|. Equal-length states; no transfer policy.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z, class State>
 Z changed_positions(
     std::span<const State> before,
@@ -1334,6 +1908,13 @@ Z changed_positions(
 //
 // T = D*W*z/(v*K).
 // Todas las magnitudes deben utilizar unidades coherentes.
+// ··────────────────────────────────────────────────────────────────────··
+// • navigation_time
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T=DWz/(vK), uniform linear motion, coherent units; D>=0, W,z,v,K>0.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> navigation_time(
     Z D, Z W, Z z, Z v, Z K)
@@ -1348,6 +1929,13 @@ Rational<Z> navigation_time(
 }
 
 // Volumen lógico de información por imagen.
+// ··────────────────────────────────────────────────────────────────────··
+// • information_volume
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// S=WHb bits, compact logical image, no protocol overhead.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z information_volume(Z W, Z H, Z bits)
 {
@@ -1356,6 +1944,13 @@ Z information_volume(Z W, Z H, Z bits)
 
 // Flujo bruto ideal.
 // B = W*H*b*f.
+// ··────────────────────────────────────────────────────────────────────··
+// • information_flow
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// B=WHbf bits/s if f is images/s; exact rational raw flow.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> information_flow(
     Z W,
@@ -1376,6 +1971,13 @@ Rational<Z> information_flow(
 //
 // T >= S/B.
 // No mide ni administra un canal físico.
+// ··────────────────────────────────────────────────────────────────────··
+// • transfer_lower_bound
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T>=S/B for positive effective rate B; returns S/B, excludes additional latency.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Rational<Z> transfer_lower_bound(
     Z information,
@@ -1391,6 +1993,13 @@ Rational<Z> transfer_lower_bound(
 }
 
 // Latencia matemática entre dos acontecimientos.
+// ··────────────────────────────────────────────────────────────────────··
+// • manifestation_latency
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T=t_visible-t_available>=0, timestamps in same units and clock domain.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z manifestation_latency(Z available, Z visible)
 {
@@ -1403,25 +2012,60 @@ Z manifestation_latency(Z available, Z visible)
 
 // T-TAC-11: ocupación por período mínimo q W_q y densidad.
 // Premisa: q primo y base certificada completa de primos menores que q.
+// ··────────────────────────────────────────────────────────────────────··
+// • family_density
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-11. rho_q=phi(W_q)/(qW_q), active full-period density.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> Rational<Z> family_density(Z q, std::span<const Z> primes) {
     return {residual_occupation(primes), factorial_period(q, primes)};
 }
+// ··────────────────────────────────────────────────────────────────────··
+// • family_period_conserved
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-11. n,m>=q²; n-m divisible by qW_q implies equal family membership.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> bool family_period_conserved(Z n, Z m, Z q, std::span<const Z> primes) {
     require(q > Z(1)); require(n >= q*q && m >= q*q);
     require(mod<Z>(n-m, factorial_period(q,primes)) == Z(0));
     return family_member(n,q,primes) == family_member(m,q,primes);
 }
 // T-TAC-14: actualización exacta R_{j+1}=R_j(p-1)/p.
+// ··────────────────────────────────────────────────────────────────────··
+// • residual_update
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-14. rho_new=rho*(p-1)/p; prime p must be new for primorial interpretation.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> Rational<Z> residual_update(Rational<Z> r, Z p) {
     require(p > Z(1)); require(r.numerator >= Z(0) && r.numerator <= r.denominator);
     return {r.numerator*(p-Z(1)), r.denominator*p};
 }
 // T-TAC-15: ocupación de la intersección modular.
+// ··────────────────────────────────────────────────────────────────────··
+// • intersection_occupation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-15. Count multiples of lcm(m_i) in inclusive [L,U].
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> Z intersection_occupation(Z L,Z U,std::span<const Z> moduli) {
     return multiples(intersection_modulus(moduli),L,U);
 }
 // T-TAC-16: para p primo, la fila tiene una clase, todas o ninguna.
 enum class SectionKind { none, all, residue };
+// ··────────────────────────────────────────────────────────────────────··
+// • section_solution
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-16. Prime p required. If alpha=0 mod p: all or none according to A+beta*j; otherwise unique residue class.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> struct SectionSolution { SectionKind kind; std::optional<Z> residue; };
 template<class Z> SectionSolution<Z> section_solution(Z A,Z alpha,Z beta,Z j,Z p) {
     require(p > Z(1));
@@ -1430,37 +2074,93 @@ template<class Z> SectionSolution<Z> section_solution(Z A,Z alpha,Z beta,Z j,Z p
     return {SectionKind::residue,r};
 }
 // T-TAC-17: 0 <= C_dm <= C_d, m>=1.
+// ··────────────────────────────────────────────────────────────────────··
+// • hereditary_bound
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-17. d,m>0; 0<=C(dm)<=C(d).
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> bool hereditary_bound(Z a,Z b,Z d,Z m) {
     require(d>Z(0) && m>Z(0));
     Z child=divisor_occupation(a,b,Z(d*m));
     return child>=Z(0) && child<=divisor_occupation(a,b,d);
 }
 // T-TAC-23: identidad reversible en ciclos finitos.
+// ··────────────────────────────────────────────────────────────────────··
+// • recover_cube
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-23. n=L+kB³+x+By+B²z.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> Z recover_cube(Z L,Z B,Z k,Coordinate3<Z> c) {
     require(B>Z(0) && k>=Z(0));
     return address(Z(L+k*cube(B)),B,c);
 }
+// ··────────────────────────────────────────────────────────────────────··
+// • recover_torus
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-23. n=L+kB³+u+Bv.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> Z recover_torus(Z L,Z B,Z k,Coordinate2<Z> c) {
     return recover_cube(L,B,k,torus_to_cube(B,c));
 }
+// ··────────────────────────────────────────────────────────────────────··
+// • identity_conserved
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-23. Checks both inverse maps recover n for supplied input.
+// ··────────────────────────────────────────────────────────────────────··
 template<class Z> bool identity_conserved(Z L,Z B,Z n) {
     auto e=extended_geometry(L,B,n);
     return recover_cube(L,B,e.cycle,e.cube)==n && recover_torus(L,B,e.cycle,e.torus)==n;
 }
 // T-TAC-24: Psi_ij = Phi_j o Phi_i^{-1}.
 // Premisa: biyecciones sobre el mismo dominio de identidad.
+// ··────────────────────────────────────────────────────────────────────··
+// • relational_transport
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-24. Psi_ij=Phi_j composed with Phi_i inverse; maps must be bijections on common identity domain.
+// ··────────────────────────────────────────────────────────────────────··
 template<class R,class Inverse,class Forward>
 auto relational_transport(const R& r,Inverse inverse,Forward forward) {
     return std::invoke(forward,std::invoke(inverse,r));
 }
+// ··────────────────────────────────────────────────────────────────────··
+// • transport_relation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-24. Apply Psi_ij componentwise to an N-ary tuple; preserves transported relation under bijective premises.
+// ··────────────────────────────────────────────────────────────────────··
 template<class R,std::size_t N,class Inverse,class Forward>
 auto transport_relation(const std::array<R,N>& tuple,Inverse inverse,Forward forward) {
     using T=decltype(relational_transport(std::declval<const R&>(),inverse,forward));
     return [&]<std::size_t... I>(std::index_sequence<I...>){return std::array<T,N>{relational_transport(tuple[I],inverse,forward)...};}(std::make_index_sequence<N>{});
 }
+// ··────────────────────────────────────────────────────────────────────··
+// • representational_equivalence
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Proposed refinement. X~Y iff R(X)=R(Y), for deterministic R. Does not imply X=Y.
+// ··────────────────────────────────────────────────────────────────────··
 template<class State,class Transform> bool representational_equivalence(const State& a,const State& b,Transform transform) {
     return std::invoke(transform,a)==std::invoke(transform,b);
 }
+// ··────────────────────────────────────────────────────────────────────··
+// • encoding_conservation
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Proposed refinement. Tests Decode(Encode(G))=G for supplied state; not universal proof.
+// ··────────────────────────────────────────────────────────────────────··
 template<class State,class Encoder,class Decoder> bool encoding_conservation(const State& state,Encoder encode,Decoder decode) {
     return std::invoke(decode,std::invoke(encode,state))==state;
 }
