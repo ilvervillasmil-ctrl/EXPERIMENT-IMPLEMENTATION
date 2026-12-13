@@ -1530,14 +1530,14 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   function xyz(r) { return {x:big(r.x),y:big(r.y),z:big(r.z)}; }
 
   /* T-TAC-01  Direccionamiento volumétrico:  n = L + x + B·y + B²·z  y su inversa por división euclidiana. */
-  T.gcd = gcd;
+  T.gcd = function (a,b) { return big(native("gcd",a,b).n); };
   T.dir = function (L,B,x,y,z) { return big(native("dir",L,B,x,y,z).n); };
   T.inv = function (L,B,n) { return xyz(native("inv",L,B,n)); };
   T.enDominio = function (L, B, n) { return n >= L && n <= L + B * B * B - 1n; };
 
   /* T-TAC-02  B³ = Σ_{k=0}^{B−1} B²  ;  cada sección (plano o diagonal discreta) contiene exactamente B² posiciones.
      Se da la pertenencia a una sección por eje (plano_eje = valor) y a las diagonales x=y, x=z, y=z. */
-  T.cardSeccion = function (B) { return B * B; };
+  T.cardSeccion = function (B) { return big(native("cardSeccion",B,0).n); };
   T.enSeccion = function (L, B, n, tipo, k) {
     if (!T.enDominio(L, B, n)) return false;            /* n ∈ S ⇒ n ∈ D: una sección solo contiene elementos del cubo */
     var c = T.inv(L, B, n);
@@ -1547,28 +1547,28 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   };
 
   /* T-TAC-03  Frontera cúbica (B ≥ 2):  I(B) = (B−2)³ ;  S(B) = B³ − (B−2)³ = 6B² − 12B + 8. */
-  T.interior = function (B) { return B < 2n ? 0n : (B - 2n) ** 3n; };
-  T.frontera = function (B) { return B ** 3n - T.interior(B); };
-  T.fronteraCerrada = function (B) { return B < 2n ? B ** 3n : 6n * B * B - 12n * B + 8n; };
+  T.interior = function (B) { return big(native("interior",B,0).n); };
+  T.frontera = function (B) { return big(native("frontera",B,0).n); };
+  T.fronteraCerrada = function (B) { return big(native("fronteraCerrada",B,0).n); };
   T.esFrontera = function (L, B, n) { if (!T.enDominio(L, B, n)) return false; var c = T.inv(L, B, n), u = B - 1n; return c.x === 0n || c.x === u || c.y === 0n || c.y === u || c.z === 0n || c.z === u; };
 
   /* T-TAC-04  Capas concéntricas (B = 2r+1 impar):  S_k = (2k+1)³ − (2k−1)³ = 24k² + 2 (k ≥ 1), S_0 = 1 ;
      (2r+1)³ = 1 + Σ_{k=1}^{r} (24k²+2).  Capa de n = máx(|x−r|,|y−r|,|z−r|). */
-  T.capa = function (k) { return k === 0n ? 1n : 24n * k * k + 2n; };
+  T.capa = function (k) { return big(native("capa",k,0).n); };
   T.capaDe = function (L, B, n) { if (!T.enDominio(L, B, n)) return null; var r = (B - 1n) / 2n, c = T.inv(L, B, n), a = function (v) { v -= r; return v < 0n ? -v : v; }, m = a(c.x); if (a(c.y) > m) m = a(c.y); if (a(c.z) > m) m = a(c.z); return m; };
 
   /* T-TAC-05  Crecimiento cúbico recursivo:  B₀ = p, B_{k+1} = B_k³  ⇒  B_k = p^(3^k). */
-  T.crecimiento = function (p, k) { var b = p; for (var i = 0; i < k; i++) b = b ** 3n; return b; };
+  T.crecimiento = function (p,k) { return big(native("crecimiento",p,k).n); };
   T.crecimientoCerrado = function (p, k) { return p ** (3n ** big(k)); };
 
   /* T-TAC-06  Simetría central:  n′ = 2L + B³ − 1 − n ;  n + n′ = 2L + B³ − 1 ;  B impar: n_c = L + (B³−1)/2. */
-  T.simetrico = function (L, B, n) { return 2n * L + B ** 3n - 1n - n; };
-  T.centro = function (L, B) { return (B % 2n === 1n) ? L + (B ** 3n - 1n) / 2n : null; };
+  T.simetrico = function (L,B,n) { return big(native("simetrico",L,B,n).n); };
+  T.centro = function (L,B) { var r=native("centro",L,B); return r.n === null ? null : big(r.n); };
 
   /* T-TAC-07  Incidencia prima volumétrica:  p | n  ⇔  x + B·y + B²·z ≡ −L (mod p).
      Por fila (y,z):  r_p = (−L − B·y − B²·z) mod p ;  x = r_p + k·p < B. */
-  T.residuoFila = function (L, B, p, y, z) { return mod(-L - B * y - B * B * z, p); };
-  T.contarFila = function (L, B, p, y, z) { var r = T.residuoFila(L, B, p, y, z); return r >= B ? 0n : (B - 1n - r) / p + 1n; };
+  T.residuoFila = function (L,B,p,y,z) { return big(native("residuoFila",L,B,p,y,z).n); };
+  T.contarFila = function (L,B,p,y,z) { return big(native("contarFila",L,B,p,y,z).n); };
   T.incidenciaFila = function (L, B, p, y, z) { var r = T.residuoFila(L, B, p, y, z), out = []; for (var x = r; x < B; x += p) out.push(x); return out; };
   T.divide = function (L, B, p, x, y, z) { return mod(T.dir(L, B, x, y, z), p) === 0n; };
 
@@ -1597,7 +1597,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 
   /* T-TAC-12  Ocupación modular exacta.  A_q(L,U) = ⌊U/q⌋ − ⌊(L−1)/q⌋ (múltiplos de q en [L,U]).
      a = máx(q, ⌈L/q⌉), b = ⌊U/q⌋ ; si a ≤ b:  O_q = Σ_{d | W_q} μ(d)(⌊b/d⌋ − ⌊(a−1)/d⌋) ; si a > b: 0. */
-  T.multiplos = function (q, L, U) { return fdiv(U, q) - fdiv(L - 1n, q); };
+  T.multiplos = function (q,L,U) { return big(native("multiplos",q,L,U).n); };
   /* ── T-RACI (Reutilización Aritmética Conservativa de Intervalos) · contrato de X_MOTORS/ttac/raci.hpp ──
      Núcleo: O = Σ_{d | W} μ(d)(⌊b/d⌋ − ⌊(a−1)/d⌋), recorrido DFS de los productos libres de cuadrados con poda determinista:
        · C(d)=0 ⇒ todo múltiplo de d tiene C=0 (los múltiplos de d' ⊂ múltiplos de d)  → rama eliminada;
