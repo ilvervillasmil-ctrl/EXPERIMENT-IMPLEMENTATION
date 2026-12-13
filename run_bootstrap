@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+if [[ "${1:-}" == "--web" ]]; then
+    exec bash modules/T_TAC/build_wasm.sh
+fi
 mkdir -p build
 "${RUSTC:-rustc}" --edition=2021 -O --crate-type=rlib core/administrador_responsabilidades.rs -o build/libadministrador_responsabilidades.rlib
 "${CXX:-g++}" -std=c++23 -O2 -fPIC -shared modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/libauditor.so
 "${CXX:-g++}" -std=c++23 -O2 -fPIC -shared modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/libttac.so
 printf '%s\n' 'CORE, AUDITOR y T-TAC compilados y disponibles en build/'
-if [[ "${1:-}" == --wasm ]]; then
-  modules/T_TAC/build_wasm.sh
-fi
