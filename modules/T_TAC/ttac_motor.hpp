@@ -41,6 +41,8 @@
 #include <cstddef>
 #include <functional>
 #include <map>
+#include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -64,6 +66,8 @@ inline void require(bool condition)
 template<class Z>
 Z abs(Z a)
 {
+    if constexpr (std::numeric_limits<Z>::is_bounded && std::numeric_limits<Z>::is_signed)
+        require(a != std::numeric_limits<Z>::lowest());
     return a < Z(0) ? Z(-a) : a;
 }
 
@@ -99,7 +103,10 @@ Z floor_div(Z a, Z b)
 template<class Z>
 Z ceil_div(Z a, Z b)
 {
-    return -floor_div<Z>(Z(-a), b);
+    require(b > Z(0));
+    Z q = a / b;
+    if (a % b > Z(0)) ++q;
+    return q;
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -202,25 +209,27 @@ Z cube(Z b)
 
 // Fracción exacta normalizada.
 template<class Z>
-struct Rational {
-    Z numerator;
-    Z denominator;
-
-    Rational(Z n, Z d)
-        : numerator(n), denominator(d)
-    {
+class Rational {
+    // Immutable components: even a throwing assignment cannot split the pair.
+    const Z numerator_;
+    const Z denominator_;
+    struct Normalized { Z n; Z d; };
+    static Normalized normalize(Z n, Z d) {
         require(d != Z(0));
-
-        if (denominator < Z(0)) {
-            numerator = -numerator;
-            denominator = -denominator;
+        // Native providers reject unrepresentable intermediate magnitudes.
+        if constexpr (std::numeric_limits<Z>::is_bounded && std::numeric_limits<Z>::is_signed) {
+            require(n != std::numeric_limits<Z>::lowest());
+            require(d != std::numeric_limits<Z>::lowest());
         }
-
-        Z g = gcd<Z>(numerator, denominator);
-
-        numerator /= g;
-        denominator /= g;
+        if (d < Z(0)) { n = -n; d = -d; }
+        const Z g = gcd<Z>(n, d);
+        return {Z(n/g), Z(d/g)};
     }
+    explicit Rational(Normalized v) : numerator_(v.n), denominator_(v.d) {}
+public:
+    Rational(Z n, Z d) : Rational(normalize(n,d)) {}
+    Z numerator() const { return numerator_; }
+    Z denominator() const { return denominator_; }
 };
 
 template<class Z>
@@ -307,6 +316,16 @@ concept Sequence = requires(const S& s, typename S::index_type i) {
     { s.term(i) } -> std::convertible_to<typename S::value_type>;
 };
 
+// Validate the provider's declared count before using it as a bound.
+template<Sequence S>
+typename S::index_type checked_count(const S& s) {
+    using I = typename S::index_type;
+    const I n = s.count();
+    require(n >= I(0));
+    return n;
+}
+
+
 // ··────────────────────────────────────────────────────────────────────··
 // • SpanSequence
 // ··────────────────────────────────────────────────────────────────────··
@@ -324,7 +343,7 @@ struct SpanSequence {
     std::span<const Z> data;
 
     index_type count() const { return data.size(); }
-    const Z& term(index_type i) const { return data[i]; }
+    const Z& term(index_type i) const { require(i < data.size()); return data[i]; }
 };
 
 // T-TAC-01 — Generalización dimensional.
@@ -342,11 +361,11 @@ typename S::value_type dimensional_capacity(const S& bases)
     using Z = typename S::value_type;
     using Index = typename S::index_type;
 
-    require(bases.count() > Index(0));
+    require(checked_count(bases) > Index(0));
 
     Z M = 1;
 
-    for (Index i = Index(0); i < bases.count(); i = i + Index(1)) {
+    for (Index i = Index(0); i < checked_count(bases); i = i + Index(1)) {
         const Z B = bases.term(i);
         require(B > Z(0));
         M *= B;
@@ -381,14 +400,14 @@ typename SB::value_type dimensional_address(
     using Z = typename SB::value_type;
     using Index = typename SB::index_type;
 
-    require(bases.count() > Index(0));
-    require(bases.count() == coordinates.count());
+    require(checked_count(bases) > Index(0));
+    require(checked_count(bases) == checked_count(coordinates));
     require(k >= Z(0));
 
     Z r = 0;
     Z w = 1;
 
-    for (Index i = Index(0); i < bases.count(); i = Index(i + Index(1))) {
+    for (Index i = Index(0); i < checked_count(bases); i = Index(i + Index(1))) {
         const Z B = bases.term(i);
         const Z x = coordinates.term(i);
 
@@ -445,7 +464,7 @@ typename S::value_type dimensional_inverse(
     Z s = n - L;
     Z r = mod(s, M);
 
-    for (Index i = Index(0); i < bases.count(); i = Index(i + Index(1))) {
+    for (Index i = Index(0); i < checked_count(bases); i = Index(i + Index(1))) {
         const Z B = bases.term(i);
         emit(Z(mod(r, B)));
         r /= B;
@@ -564,7 +583,7 @@ typename S::value_type dimensional_boundary(const S& bases)
     Z total = dimensional_capacity(bases);
     Z inner = 1;
 
-    for (Index i = Index(0); i < bases.count(); i = i + Index(1)) {
+    for (Index i = Index(0); i < checked_count(bases); i = i + Index(1)) {
         const Z B = bases.term(i);
         if (B <= Z(2))
             return total;
@@ -841,7 +860,7 @@ typename S::value_type primorial(const S& primes)
 
     Z result = 1;
 
-    for (Index i = Index(0); i < primes.count(); i = i + Index(1)) {
+    for (Index i = Index(0); i < checked_count(primes); i = i + Index(1)) {
         const Z p = primes.term(i);
         require(p > Z(1));
         result *= p;
@@ -969,7 +988,7 @@ typename S::value_type residual_occupation(const S& primes)
 
     Z result = 1;
 
-    for (Index i = Index(0); i < primes.count(); i = i + Index(1)) {
+    for (Index i = Index(0); i < checked_count(primes); i = i + Index(1)) {
         const Z p = primes.term(i);
         require(p > Z(1));
         result *= p - Z(1);
@@ -1024,7 +1043,7 @@ typename S::value_type intersection_modulus(const S& moduli)
 
     Z m = 1;
 
-    for (Index i = Index(0); i < moduli.count(); i = i + Index(1)) {
+    for (Index i = Index(0); i < checked_count(moduli); i = i + Index(1)) {
         const Z p = moduli.term(i);
         require(p > Z(0));
         m = lcm<Z>(m, p);
@@ -1247,6 +1266,7 @@ typename S::value_type mobius_branch(
 
     require(pending.empty());
 
+    require(i >= Index(0) && i <= checked_count(primes));
     Z C = divisor_occupation(a, b, d);
 
     if (C == Z(0))
@@ -1261,7 +1281,7 @@ typename S::value_type mobius_branch(
     while (!pending.empty()) {
         auto& c = pending.back();
 
-        if (!(c.next < primes.count())) {
+        if (!(c.next < checked_count(primes))) {
             pending.pop_back();
             continue;
         }
@@ -1392,6 +1412,7 @@ ReducedState<Z, Index> reduce_state(
 {
     require(d > Z(0));
     require(a <= b);
+    require(i >= Index(0));
 
     return {
         i,
@@ -1448,7 +1469,7 @@ typename S::value_type structural_recurrence(
     using Z = typename S::value_type;
     using Index = typename S::index_type;
 
-    require(state.i <= primes.count());
+    require(state.i >= Index(0) && state.i <= checked_count(primes));
     require(state.A <= state.B);
     require(pending.empty());
 
@@ -1465,7 +1486,7 @@ typename S::value_type structural_recurrence(
         if (c.state.A == c.state.B)
             continue;
 
-        if (c.state.i == primes.count()) {
+        if (c.state.i == checked_count(primes)) {
             const Z leaf = c.state.B-c.state.A;
             total += c.positive ? leaf : Z(-leaf);
             continue;
@@ -1561,14 +1582,14 @@ typename S::value_type structural_recurrence_consolidated(
 {
     using Z = typename S::value_type;
     using Index = typename S::index_type;
-    require(&first != &second);
+    require(std::addressof(first) != std::addressof(second));
     require(first.empty() && second.empty());
-    require(state.i <= primes.count());
+    require(state.i >= Index(0) && state.i <= checked_count(primes));
     require(state.A <= state.B);
     L* current = &first;
     L* next = &second;
     if (state.A != state.B) current->add(state.A,state.B,Z(1));
-    for (Index i = state.i; i < primes.count() && !current->empty();
+    for (Index i = state.i; i < checked_count(primes) && !current->empty();
          i = Index(i+Index(1))) {
         const Z p = primes.term(i);
         require(p > Z(1));
@@ -2040,6 +2061,10 @@ Z common_positions(Z V, Z delta)
 {
     require(V >= Z(0));
 
+    if (delta >= V) return Z(0);
+    if constexpr (!std::is_unsigned_v<Z>) {
+        if (delta <= -V) return Z(0);
+    }
     Z d = abs<Z>(delta);
 
     if (d >= V)
@@ -2133,7 +2158,7 @@ typename S::value_type joint_period(const S& periods)
 
     Z Q = 1;
 
-    for (Index i = Index(0); i < periods.count(); i = i + Index(1)) {
+    for (Index i = Index(0); i < checked_count(periods); i = i + Index(1)) {
         const Z P = periods.term(i);
         require(P > Z(0));
         Q = lcm<Z>(Q, P);
@@ -2337,7 +2362,7 @@ auto consolidate(const S& regions)
 
     Occupation<Z> result{Z(0), Z(0)};
 
-    for (Index i = Index(0); i < regions.count(); i = Index(i + Index(1))) {
+    for (Index i = Index(0); i < checked_count(regions); i = Index(i + Index(1))) {
         const O r = regions.term(i);
 
         require(r.capacity >= Z(0));
@@ -2437,11 +2462,11 @@ Z changed_positions(const S1& before, const S2& after)
 {
     using Index = typename S1::index_type;
 
-    require(before.count() == after.count());
+    require(checked_count(before) == checked_count(after));
 
     Z count = 0;
 
-    for (Index i = Index(0); i < before.count(); i = Index(i + Index(1))) {
+    for (Index i = Index(0); i < checked_count(before); i = Index(i + Index(1))) {
         if (!(before.term(i) == after.term(i)))
             ++count;
     }
@@ -2512,12 +2537,12 @@ Rational<Z> information_flow(
     Z bits,
     Rational<Z> frequency)
 {
-    require(frequency.numerator >= Z(0));
+    require(frequency.numerator() >= Z(0));
 
     return {
         information_volume(W,H,bits) *
-        frequency.numerator,
-        frequency.denominator
+        frequency.numerator(),
+        frequency.denominator()
     };
 }
 
@@ -2538,11 +2563,11 @@ Rational<Z> transfer_lower_bound(
     Rational<Z> bandwidth)
 {
     require(information >= Z(0));
-    require(bandwidth.numerator > Z(0));
+    require(bandwidth.numerator() > Z(0));
 
     return {
-        information*bandwidth.denominator,
-        bandwidth.numerator
+        information*bandwidth.denominator(),
+        bandwidth.numerator()
     };
 }
 
@@ -2604,8 +2629,8 @@ template<class Z> bool family_period_conserved(Z n, Z m, Z q, std::span<const Z>
 // T-TAC-14. rho_new=rho*(p-1)/p; prime p must be new for primorial interpretation.
 // ··────────────────────────────────────────────────────────────────────··
 template<class Z> Rational<Z> residual_update(Rational<Z> r, Z p) {
-    require(p > Z(1)); require(r.numerator >= Z(0) && r.numerator <= r.denominator);
-    return {r.numerator*(p-Z(1)), r.denominator*p};
+    require(p > Z(1)); require(r.numerator() >= Z(0) && r.numerator() <= r.denominator());
+    return {r.numerator()*(p-Z(1)), r.denominator()*p};
 }
 // T-TAC-15: ocupación de la intersección modular.
 // ··────────────────────────────────────────────────────────────────────··
@@ -2716,7 +2741,7 @@ typename S::index_type transport_relation(
 
     Index i = Index(0);
 
-    for (; i < tuple.count(); i = Index(i + Index(1)))
+    for (; i < checked_count(tuple); i = Index(i + Index(1)))
         emit(relational_transport(tuple.term(i), inverse, forward));
 
     return i;
