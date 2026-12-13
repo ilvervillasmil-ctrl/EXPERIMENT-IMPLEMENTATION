@@ -1501,6 +1501,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   else init();
 })();
 </script>
+<script src="web/ttac-engine.js"></script>
 <script id="ttac-motor">
 /* SPARTACO — Motor aritmético exacto T-TAC v1.1 (identidades T-TAC-01 … T-TAC-16)
    Todo en BigInt. Sin coordenadas gráficas, sin punto flotante, sin tablas de coordenadas.
@@ -1515,11 +1516,23 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   function egcd(a, b) { var x0 = 1n, y0 = 0n, x1 = 0n, y1 = 1n; while (b) { var q = a / b, t = a - q * b; a = b; b = t; t = x0 - q * x1; x0 = x1; x1 = t; t = y0 - q * y1; y0 = y1; y1 = t; } return [a, x0, y0]; }
   function inv(a, m) { var r = egcd(mod(a, m), m); if (r[0] !== 1n) return null; return mod(r[1], m); }   // a⁻¹ mod m, o null
   var T = {};
+  var nativeRun;
+  function native(op, ...args) {
+    if (!nativeRun) {
+      if (typeof root.createTTAC !== 'function') throw Error('Motor T-TAC C++23 no disponible');
+      nativeRun = root.createTTAC().cwrap('ttac_run','string',['string','string','string','string','string','string']);
+    }
+    var a = args.map(String); while (a.length < 5) a.push('');
+    var r = JSON.parse(nativeRun(op,...a));
+    if (r.status !== 'ok') throw Error('Premisa T-TAC rechazada');
+    return r;
+  }
+  function xyz(r) { return {x:big(r.x),y:big(r.y),z:big(r.z)}; }
 
   /* T-TAC-01  Direccionamiento volumétrico:  n = L + x + B·y + B²·z  y su inversa por división euclidiana. */
   T.gcd = gcd;
-  T.dir = function (L, B, x, y, z) { return L + x + B * y + B * B * z; };
-  T.inv = function (L, B, n) { var k = n - L; return { x: mod(k, B), y: mod(fdiv(k, B), B), z: fdiv(k, B * B) }; };
+  T.dir = function (L,B,x,y,z) { return big(native("dir",L,B,x,y,z).n); };
+  T.inv = function (L,B,n) { return xyz(native("inv",L,B,n)); };
   T.enDominio = function (L, B, n) { return n >= L && n <= L + B * B * B - 1n; };
 
   /* T-TAC-02  B³ = Σ_{k=0}^{B−1} B²  ;  cada sección (plano o diagonal discreta) contiene exactamente B² posiciones.
@@ -1567,9 +1580,9 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   };
 
   /* T-TAC-09  Acoplamiento toroide–cubo:  C = B, H = B² ;  u = x, v = y + B·z ;  x = u, y = v mod B, z = ⌊v/B⌋. */
-  T.aToroide = function (L, B, n) { var c = T.inv(L, B, n); return { u: c.x, v: c.y + B * c.z }; };
-  T.deToroide = function (L, B, u, v) { return L + u + B * v; };         // n = L + u + B·v  (misma identidad)
-  T.deToroideCoord = function (B, u, v) { return { x: u, y: mod(v, B), z: fdiv(v, B) }; };
+  T.aToroide = function (L,B,n) { var r=native("torus",L,B,n); return {u:big(r.u),v:big(r.v)}; };
+  T.deToroide = function (L,B,u,v) { return big(native("fromtorus",L,B,u,v).n); };
+  T.deToroideCoord = function (B,u,v) { return xyz(native("toruscoord",0,B,u,v)); };
 
   /* T-TAC-10  Cierre orbital (capacidad M, paso q):  D = gcd(M,q) órbitas disjuntas de longitud T = M/gcd(M,q) ; T·q ≡ 0 (mod M). */
   T.orbitas = function (M, q) { var d = gcd(M, q); return { D: d, T: M / d, cierra: mod((M / d) * q, M) === 0n }; };
@@ -2358,7 +2371,7 @@ const api=Object.freeze({SEGURIDAD,segmentos,cubre,plegar,capDinamica,capEstatic
   function ttGetWorker() {
     if (worker || workerFail) return worker;
     try {
-      var src = document.getElementById('ttac-motor').textContent + '\n' + ((document.getElementById('ttac-ccac') || {}).textContent || '') + '\n' + ((document.getElementById('ttac-cas') || {}).textContent || '') + '\nvar BIG = ' + JSON.stringify(BIG) + ';\nvar LIB = (' + expLib.toString() + ')(self.TTAC, BIG);\nvar scanJob = ' + scanJob.toString() +
+      var src = 'importScripts(' + JSON.stringify(new URL('web/ttac-engine.js', location.href).href) + ');\n' + document.getElementById('ttac-motor').textContent + '\n' + ((document.getElementById('ttac-ccac') || {}).textContent || '') + '\n' + ((document.getElementById('ttac-cas') || {}).textContent || '') + '\nvar BIG = ' + JSON.stringify(BIG) + ';\nvar LIB = (' + expLib.toString() + ')(self.TTAC, BIG);\nvar scanJob = ' + scanJob.toString() +
         ';\nself.onmessage = function (e) { var d = e.data, r, tr = []; try { if (d.t === "exp") r = LIB.EXPS[d.i].run(d.P); else { r = scanJob(d); Object.keys(r).forEach(function (k) { if (r[k] && r[k].buffer instanceof ArrayBuffer && tr.indexOf(r[k].buffer) < 0) tr.push(r[k].buffer); }); } self.postMessage({ id: d.id, r: r }, tr); } catch (x) { self.postMessage({ id: d.id, err: String(x && x.message || x) }); } };';
       workerURL = URL.createObjectURL(new Blob([src], { type: 'text/javascript' })); worker = new Worker(workerURL);
       worker.onmessage = function (e) { var d = e.data, cb = jobs[d.id]; if (cb) { delete jobs[d.id]; cb(d); } };
