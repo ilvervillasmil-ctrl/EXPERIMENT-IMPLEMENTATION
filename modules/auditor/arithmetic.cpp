@@ -85,3 +85,12 @@ Integer cardinality(const Set&a){return Integer(a.values.size());}
 bool contains(const Set&a,const Integer&x){return a.values.contains(x);}
 Integer factor_product(const Factors&f){Integer r=1;for(const auto&[a,e]:f)r=r*power(a,e);return r;}
 }
+
+namespace experiment::auditor::arithmetic {
+std::strong_ordering operator<=>(const Rational& a,const Rational& b) {
+    return mpq_cmp(a.value_.get_mpq_t(),b.value_.get_mpq_t()) <=> 0;
+}
+Rational operator-(const Rational& a) {
+    return {-a.numerator(),a.denominator()};
+}
+}
