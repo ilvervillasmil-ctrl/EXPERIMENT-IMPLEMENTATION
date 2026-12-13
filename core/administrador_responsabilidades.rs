@@ -923,6 +923,107 @@ pub fn procesual_constante(t_max: u128, t: u128, e_max: u128, e: u128) -> CotaCa
     por_tiempo.min_cota(por_energia)
 }
 
+/// T-CAS-04 — Capacidad procesual variable.
+/// FORMULACIÓN MATEMÁTICA
+///
+/// U(K) = Σ_{k=0}^{K−1} d_k
+///
+/// H(K) ⇔ U(K) ≼ L ∧ (∀k < K: D_k ≼ C_k)
+///
+/// C_p = sup { K ∈ ℕ₀ : H(K) }
+///
+/// VARIABLES
+///
+/// d_k : vector de demandas acumulativas de la etapa k.
+/// L   : vector de presupuestos acumulativos disponibles.
+/// U(K): demanda acumulada de las primeras K etapas.
+/// D_k : vector de demandas individuales de la etapa k.
+/// C_k : vector de capacidades disponibles en la etapa k.
+/// H(K): condición de admisibilidad del prefijo.
+/// C_p : capacidad procesual variable.
+///
+/// INVARIANTES
+///
+/// d_k ≽ 0
+/// U(K+1) = U(K) + d_K
+/// K₁ ≤ K₂ ⇒ U(K₁) ≼ U(K₂)
+/// H(K₂) ⇒ H(K₁), para K₁ ≤ K₂.
+///
+/// IMPLEMENTACIÓN CONSERVATIVA
+///
+/// L₀ = L
+/// L_{k+1} = L_k − d_k
+///
+/// Una etapa es admisible si:
+///
+/// d_k ≼ L_k ∧ D_k ≼ C_k
+///
+/// La sustracción del presupuesto restante es equivalente
+/// a la acumulación de demandas no negativas y evita
+/// desbordamientos por sumas sucesivas.
+///
+/// RESPONSABILIDAD
+///
+/// Determinar el máximo prefijo admisible de una sucesión
+/// suministrada de etapas heterogéneas, sin ejecutar,
+/// modificar ni interpretar su responsabilidad matemática.
+///
+/// Some(k): cantidad de etapas consecutivas admisibles.
+/// None: información insuficiente o desbordamiento aritmético.
+///
+/// Reutiliza CantidadesU128 y retencion_cabe.
+/// No introduce aproximaciones ni límites artificiales.
+/// Una sucesión infinita siempre admisible no termina.
+pub fn procesual_variable<'a, I>(
+    presupuesto: &CantidadesU128,
+    etapas: I,
+) -> Option<u128>
+where
+    I: IntoIterator<
+        Item = (
+            &'a CantidadesU128,
+            &'a CantidadesU128,
+            &'a CantidadesU128,
+        ),
+    >,
+{
+    let mut restante = presupuesto.clone();
+    let mut k = 0u128;
+
+    for (demanda_acumulativa, demanda_etapa, capacidad_etapa) in etapas {
+        if demanda_etapa
+            .keys()
+            .any(|r| !capacidad_etapa.contains_key(r))
+        {
+            return None;
+        }
+
+        if !retencion_cabe(demanda_etapa, capacidad_etapa) {
+            return Some(k);
+        }
+
+        if demanda_acumulativa
+            .keys()
+            .any(|r| !restante.contains_key(r))
+        {
+            return None;
+        }
+
+        if !retencion_cabe(demanda_acumulativa, &restante) {
+            return Some(k);
+        }
+
+        for (recurso, &demanda) in demanda_acumulativa {
+            let disponible = restante.get_mut(recurso)?;
+            *disponible = disponible.checked_sub(demanda)?;
+        }
+
+        k = k.checked_add(1)?;
+    }
+
+    Some(k)
+}
+
 /// R-01: suma exacta. None si desborda.
 pub fn acumulativa(magnitudes: &[u128]) -> Option<u128> {
     magnitudes.iter().try_fold(0u128, |a, &b| a.checked_add(b))
