@@ -13,9 +13,6 @@
 #else
 #include <unistd.h>
 #endif
-#ifdef EXPERIMENT_CORE_PINZA
-extern "C" std::uint64_t core_pinza_segmento(std::uint64_t,std::uint64_t,std::uint64_t,std::uint64_t);
-#endif
 #include <chrono>
 #include <sstream>
 namespace experiment::auditor::arithmetic {
@@ -237,19 +234,15 @@ static thread_local std::optional<PinzaCursor> saved_pinza;
     return 0;
 #endif
 }
+// The pinza is the auditor's own authority: it takes every remaining odd candidate.
+// The 64-bit counter only bounds one slice; the cursor is unbounded and the loop in
+// pinza_exacta continues until the interval [3,root] is covered or a divisor appears.
 static uint64_t grant(const PinzaCursor& s){
-#ifdef EXPERIMENT_CORE_PINZA
     const Z remaining=floor_div(s.root-s.next,2)+1;
-    uint64_t pending=UINT64_MAX;
-    if(remaining<Z(UINT64_MAX)){
-        pending=0;
-        mpz_export(&pending,nullptr,1,sizeof pending,0,0,remaining.native().get_mpz_t());
-    }
-    return core_pinza_segmento(pending,s.observed,s.elapsed,host_interval());
-#else
-    (void)s;
-    return 0; // Standalone arithmetic tests link without the administrator.
-#endif
+    if(remaining>=Z(UINT64_MAX))return UINT64_MAX;
+    uint64_t pending=0;
+    mpz_export(&pending,nullptr,1,sizeof pending,0,0,remaining.native().get_mpz_t());
+    return pending;
 }
 // The physical counter is bounded. The mathematical cursor is not.
 static Z run_slice(PinzaCursor& s,uint64_t count){
