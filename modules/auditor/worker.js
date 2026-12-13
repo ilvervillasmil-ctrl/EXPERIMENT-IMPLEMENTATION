@@ -1,13 +1,19 @@
 'use strict';
 let engine;
 async function start(){
-  const res=await fetch('core_pinza.wasm');
-  if(!res.ok)throw Error('CORE · HTTP '+res.status);
+  const asset = name => {
+    const url = new URL(name,self.location.href);
+    url.search = self.location.search;
+    return url.href;
+  };
+  const coreURL=asset('core_pinza.wasm');
+  const res=await fetch(coreURL,{cache:'no-store'});
+  if(!res.ok)throw Error('CORE · HTTP '+res.status+' · '+coreURL);
   const {instance}=await WebAssembly.instantiate(await res.arrayBuffer(),{});
   self.corePinza=instance.exports.core_pinza_segmento;
   if(typeof self.corePinza!=='function')throw Error('CORE sin función de admisión');
-  importScripts('auditor_wasm.js');
-  const mod=await createAuditor();
+  importScripts(asset('auditor_wasm.js'));
+  const mod=await createAuditor({locateFile:asset});
   // Use heap buffers, not ccall stack strings, for large certificate inputs.
   return (method,input)=>{
     const allocate=s=>{

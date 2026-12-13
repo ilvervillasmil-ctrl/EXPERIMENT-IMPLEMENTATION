@@ -8,10 +8,8 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const bin=root+'build/auditor'+(process.platform==='win32'?'.exe':'');
 await access(bin);
 const methods=new Set(['identidad_numero','verificar_numero_manual','auditar_numero','verificar_paso_manual','inspeccionar_json','verificar_json','verificar_nodo']);
-const files=new Set(['index.html','modules/auditor/bridge.js','certificados/catalogo.json',
+const files=new Set(['index.html','modules/auditor/bridge.js',
   'modules/T_TAC/ttac_graphics.js','modules/T_TAC/ttac_bridge.js','modules/T_TAC/ttac_bridge.wasm']);
-for(const name of JSON.parse(await readFile(root+'certificados/catalogo.json','utf8')))
-  if(/^[\w.-]+\.json$/.test(name))files.add('certificados/'+name);
 function engine(){
   const child=spawn(bin,['--bridge'],{stdio:['pipe','pipe','inherit']});
   const queue=[];
