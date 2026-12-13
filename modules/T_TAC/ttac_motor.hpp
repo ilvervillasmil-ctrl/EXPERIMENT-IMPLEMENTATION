@@ -1329,6 +1329,8 @@ typename S::value_type mobius_occupation(
     using Z = typename S::value_type;
     using Index = typename S::index_type;
 
+    require(pending.empty());
+
     if (b < a)
         return Z(0);
 
@@ -1517,64 +1519,83 @@ Z structural_recurrence(
 // dropped. At level r: F = sum c_r(A,B)*(B-A).
 // Result equals structural_recurrence exactly; the number of live states per level
 // is bounded by the number of distinct (A,B), not by 2^(levels). Multiplicities
-// are exact integers of Z. The std::map is instrumental storage only.
+// are exact integers of Z. Storage is supplied by a level provider.
+// External levels may retain partial state on exceptions; no rollback promised.
 // Difference of validation: require(p>1) is checked only on levels that still
 // hold a live state; a level where every state cancelled is not inspected.
 // ··────────────────────────────────────────────────────────────────────··
-template<Sequence S>
+// Instrumental adapter. A level represents a finite signed measure.
+template<class Z>
+class MapConsolidationLevel {
+    std::map<std::pair<Z,Z>,Z> entries;
+public:
+    bool empty() const { return entries.empty(); }
+    void clear() { entries.clear(); }
+    void add(const Z& A,const Z& B,const Z& c) {
+        if (A == B || c == Z(0)) return;
+        auto it = entries.try_emplace({A,B},Z(0)).first;
+        it->second += c;
+        if (it->second == Z(0)) entries.erase(it);
+    }
+    template<class Emit> void visit(Emit&& emit) const {
+        for (const auto& [key,c] : entries) emit(key.first,key.second,c);
+    }
+};
+
+// Semantic contract: exact accumulation, unique live keys, no zero
+// coefficients, synchronous nonmutating visitation, independent storage.
+template<class L,class Z>
+concept ConsolidationLevel = requires(L& l,const L& cl,const Z& z) {
+    { cl.empty() } -> std::convertible_to<bool>;
+    l.clear();
+    l.add(z,z,z);
+    cl.visit([](const Z&,const Z&,const Z&){});
+};
+
+template<Sequence S,class L>
+    requires ConsolidationLevel<L,typename S::value_type>
 typename S::value_type structural_recurrence_consolidated(
     const S& primes,
-    ReducedState<typename S::value_type, typename S::index_type> state)
+    ReducedState<typename S::value_type,typename S::index_type> state,
+    L& first,L& second)
 {
     using Z = typename S::value_type;
     using Index = typename S::index_type;
-    using Level = std::map<std::pair<Z, Z>, Z>;
-
+    require(&first != &second);
+    require(first.empty() && second.empty());
     require(state.i <= primes.count());
     require(state.A <= state.B);
-
-    Level level;
-
-    if (state.A != state.B)
-        level[{state.A, state.B}] = Z(1);
-
-    for (Index i = state.i; i < primes.count() && !level.empty();
-         i = Index(i + Index(1))) {
+    L* current = &first;
+    L* next = &second;
+    if (state.A != state.B) current->add(state.A,state.B,Z(1));
+    for (Index i = state.i; i < primes.count() && !current->empty();
+         i = Index(i+Index(1))) {
         const Z p = primes.term(i);
-
         require(p > Z(1));
-
-        Level next;
-
-        for (const auto& [key, c] : level) {
-            const Z A = key.first;
-            const Z B = key.second;
-
-            next[{A, B}] += c;
-
-            const Z A2 = floor_div(A, p);
-            const Z B2 = floor_div(B, p);
-
-            if (A2 != B2)
-                next[{A2, B2}] -= c;
-        }
-
-        for (auto it = next.begin(); it != next.end();) {
-            if (it->second == Z(0))
-                it = next.erase(it);
-            else
-                ++it;
-        }
-
-        level = std::move(next);
+        std::as_const(*current).visit([&](const Z& A,const Z& B,const Z& c) {
+            next->add(A,B,c);
+            const Z A2 = floor_div(A,p);
+            const Z B2 = floor_div(B,p);
+            if (A2 != B2) next->add(A2,B2,Z(-c));
+        });
+        current->clear();
+        std::swap(current,next);
     }
-
     Z total = Z(0);
-
-    for (const auto& [key, c] : level)
-        total += Z(c*(key.second-key.first));
-
+    std::as_const(*current).visit([&](const Z& A,const Z& B,const Z& c) {
+        total += Z(c*(B-A));
+    });
+    current->clear();
     return total;
+}
+
+template<Sequence S>
+typename S::value_type structural_recurrence_consolidated(
+    const S& primes,
+    ReducedState<typename S::value_type,typename S::index_type> state)
+{
+    MapConsolidationLevel<typename S::value_type> first,second;
+    return structural_recurrence_consolidated(primes,state,first,second);
 }
 
 template<class Z>
@@ -1602,6 +1623,8 @@ typename S::value_type reduced_occupation(
 {
     using Z = typename S::value_type;
     using Index = typename S::index_type;
+
+    require(pending.empty());
 
     if (b < a)
         return Z(0);
@@ -2699,6 +2722,8 @@ typename S::index_type transport_relation(
     return i;
 }
 
+// Fixed arity constructs the array directly; no default construction required.
+// This adapter intentionally does not delegate to the emitting overload.
 template<class R,std::size_t N,class Inverse,class Forward>
 auto transport_relation(const std::array<R,N>& tuple,Inverse inverse,Forward forward) {
     using T=decltype(relational_transport(std::declval<const R&>(),inverse,forward));
