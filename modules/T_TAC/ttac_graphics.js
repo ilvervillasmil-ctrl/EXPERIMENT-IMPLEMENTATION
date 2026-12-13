@@ -1,7 +1,29 @@
-/* T-TAC: original controls and camera, native mathematical scene. */
+/* T-TAC: original controls and camera, native mathematical scene.
+   Page-level API (mathematics lives in C++/GMP, never here):
+     window.ttacCall(name,args)  -> Promise of the result of the real T-TAC function
+     window.ttacLab(a,b,m)       -> Promise of the Laboratorio domain computed by T-TAC */
 if(typeof document==='undefined'){
- let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_bridge.js');ready=createTTAC({locateFile: name => new URL(name, self.location.href).href});} const m=await ready; const f=m.cwrap('ttac_scene','string',['string','string','string','number','string']); self.postMessage({id:d.id,result:JSON.parse(f(d.L,d.B,d.p,d.G,d.mode))});}catch(e){self.postMessage({id:d.id,result:{ok:false,error:String(e)}});}};
+ let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_bridge.js');ready=createTTAC({locateFile: name => new URL(name, self.location.href).href});} const m=await ready;
+  if(d.call){const f=m.cwrap('ttac_call','string',['string','string']); self.postMessage({id:d.id,output:f(d.call.fn,JSON.stringify(d.call.args))}); return;}
+  if(d.lab){const f=m.cwrap('ttac_lab','string',['string','string','string']); const out=f(d.lab.a,d.lab.b,d.lab.m); const ok=JSON.parse(out).ok; const view=w=>{const p=m._ttac_lab_ptr(w)>>>2,n=m._ttac_lab_len(w); return m.HEAPU32.slice(p,p+n);}; const spf=ok?view(0):null, primes=ok?view(1):null; self.postMessage({id:d.id,output:out,spf,primes},ok?[spf.buffer,primes.buffer]:[]); return;}
+  const f=m.cwrap('ttac_scene','string',['string','string','string','number','string']); self.postMessage({id:d.id,result:JSON.parse(f(d.L,d.B,d.p,d.G,d.mode))});}catch(e){self.postMessage({id:d.id,result:{ok:false,error:String(e)}});}};
 }else (function(){'use strict';
+let sharedWorker=null,rpcSeq=0;const pending=new Map();
+function getWorker(){
+ if(sharedWorker)return sharedWorker;
+ sharedWorker=new Worker('modules/T_TAC/ttac_graphics.js');
+ sharedWorker.addEventListener('message',({data:d})=>{const p=pending.get(d.id);if(!p)return;pending.delete(d.id);p.resolve(d);});
+ const lost=e=>{sharedWorker=null;const why=new Error((e&&e.message)||'T-TAC worker stopped');for(const p of pending.values())p.reject(why);pending.clear();};
+ sharedWorker.addEventListener('error',lost);sharedWorker.addEventListener('messageerror',lost);
+ return sharedWorker;
+}
+function rpc(message){return new Promise((resolve,reject)=>{const id='r'+(++rpcSeq);pending.set(id,{resolve,reject});try{getWorker().postMessage({id,...message});}catch(e){pending.delete(id);reject(e);}});}
+const out=d=>{if(d.output==null)throw new Error(d.result&&d.result.error||'T-TAC: sin respuesta');return JSON.parse(d.output);};
+window.ttacCall=async(fn,args)=>{const r=out(await rpc({call:{fn,args}}));if(!r.ok)throw new Error(r.error);return r.result;};
+// Exact results travel as decimal strings; they become JS numbers here only to be painted.
+function labShape(r,spf,primes){const N=Number,o={a:N(r.a),b:N(r.b),m:N(r.m),lo:N(r.lo),hi:N(r.hi),K:N(r.K),O:N(r.O),O_tc:N(r.O_tc),O_mob:N(r.O_mob),A:N(r.A),A_rec:N(r.A_rec),caoOk:r.caoOk,conserv:r.conserv,spf,primes:Array.from(primes),direct:r.direct,ex:r.ex,omegaCount:r.omegaCount};o.cao=r.cao.map(x=>({q:x.q,q2:N(x.q2),L:N(x.L),U:N(x.U),tc:N(x.tc),mob:N(x.mob),dir:x.dir,terms:x.terms,ok:x.ok,maxOmBound:x.maxOmBound,omActual:x.omActual}));return o;}
+window.ttacLab=async(a,b,m)=>{const d=await rpc({lab:{a,b,m}});const r=out(d);if(!r.ok)throw new Error(r.error);return labShape(r,d.spf,d.primes);};
+window.__ttacLabShape=labShape;
 const $=id=>document.getElementById(id), Lg=(es,en)=>document.documentElement.lang==='en'?en:es;
 const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,worker=null,serial=0,frame=0,cv,ctx,playing=false,last=0;
   var built = false, subtab = 'geo';
@@ -71,7 +93,7 @@ items.sort((a,b)=>b.z-a.z);ctx.globalAlpha=Number($('tt-alpha').value);for(const
 function request(){if(!frame)frame=requestAnimationFrame(draw);}
 function recompute(){if(!worker)return;const id=++serial;scene=null;request();$('tt-err').textContent='Calculando en C++…';const mode=$('tt-mode').value;const budget=Number($('tt-mem').value)||64;const G=Math.max(1,Math.floor(Math.cbrt(budget*1048576/512)));worker.postMessage({id,L:$('tt-L').value.trim(),B:$('tt-B').value.trim(),p:$('tt-p').value.trim(),G,mode});}
 function init(){if(!build())return;const st=document.createElement('style');st.textContent=CSS;document.head.append(st);cv=$('tt-cv');ctx=cv.getContext('2d');const original=window.showTab;window.showTab=function(v){if(v==='tor'){for(const x of ['audit','chain','about','lab']){$('view-'+x)?.classList.add('hidden');$('tab-'+x)?.classList.remove('active');}$('view-tor').classList.remove('hidden');$('tab-tor').classList.add('active');if(!scene)recompute();request();}else{$('view-tor').classList.add('hidden');$('tab-tor').classList.remove('active');original?.(v);}};
-worker=new Worker('modules/T_TAC/ttac_graphics.js');worker.onmessage=({data:d})=>{if(d.id!==serial)return;const r=d.result;$('tt-err').textContent=r.ok?'':r.error;if(!r.ok)return;scene=r;scene.mode=$('tt-mode').value;$('tt-B3').textContent=r.volume;$('tt-status').textContent=`C++/GMP · ${r.cells.length} elementos · ${r.individual?'individual':'regional: clasificación no calculada'}`;request();};worker.onerror=e=>{$('tt-err').textContent=e.message;};
+worker=getWorker();worker.onmessage=({data:d})=>{if(d.id!==serial)return;const r=d.result;$('tt-err').textContent=r.ok?'':r.error;if(!r.ok)return;scene=r;scene.mode=$('tt-mode').value;$('tt-B3').textContent=r.volume;$('tt-status').textContent=`C++/GMP · ${r.cells.length} elementos · ${r.individual?'individual':'regional: clasificación no calculada'}`;request();};worker.onerror=e=>{$('tt-err').textContent=e.message;};
 for(const id of ['tt-L','tt-B','tt-p','tt-mode','tt-mem'])$(id).addEventListener('change',recompute);
 for(const id of ['rx','ry','rz','zoom'])$('tt-'+id).oninput=e=>{V[id]=Number(e.target.value);request();};for(const id of ['tt-cube','tt-tor','tt-alpha'])$(id).oninput=request;
 for(const id of ['tt-mode','tt-tk'])for(const opt of $(id).options)if(!(id==='tt-mode'?['st','mult']:['dom']).includes(opt.value))opt.disabled=true;
