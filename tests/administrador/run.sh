@@ -1,11 +1,10 @@
-#!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 B=$(mktemp -d); trap 'rm -rf "$B"' EXIT
 rustup toolchain install stable --profile minimal
 rustc +stable --version
-sha256sum core/administrador_responsabilidades.rs tests/auditor_stress_managed/{experiment.rs,observation.rs,run.sh}
-rustc +stable --edition=2021 -O tests/auditor_stress_managed/experiment.rs -o "$B/experiment"
+sha256sum core/administrador_responsabilidades.rs tests/administrador/{experiment.rs,observation.rs,run.sh}
+rustc +stable --edition=2021 -O tests/administrador/experiment.rs -o "$B/experiment"
 if (($# == 0)); then set -- 20000000000; fi
 # Small independent differential and forced multi-segment test. The grant
 # is an explicit experimental condition, not a production policy.
