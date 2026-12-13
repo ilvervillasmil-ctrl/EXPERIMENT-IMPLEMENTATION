@@ -1,34 +1,135 @@
-/*
- * SPARTACO — T-TAC
- * Autor: Ilver Villasmil
- * Archivo: modules/T_TAC/mathematics.hpp
- *
- *
- * El dominio Z debe proporcionar aritmética entera exacta.
- * La biblioteca concreta pertenece al proveedor aritmético.
- */
-
-#include <stdexcept>
+#pragma once
+// SPARTACO — T-TAC — Ilver Villasmil
+// modules/T_TAC/ttac_motor.hpp
+// Z: dominio entero exacto; proveedores externos.
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <functional>
 #include <optional>
 #include <span>
-#include <algorithm>
-#include <span>
-#include <vector>
+#include <stdexcept>
 #include <utility>
-#include <cstddef>
-
-
+#include <vector>
 namespace spartaco::t_tac::ttac_motor {
-#pragma once
+inline void require(bool condition)
+{
+    if (!condition)
+        throw std::domain_error("T-TAC: invalid mathematical premise");
+}
 
-/*
- * SPARTACO — T-TAC
- *
- * T-TAC-01, 02, 03, 04, 05, 06, 09, 10.
- */
+template<class Z>
+Z abs(Z a)
+{
+    return a < Z(0) ? Z(-a) : a;
+}
 
+// División euclidiana: b > 0.
+template<class Z>
+Z floor_div(Z a, Z b)
+{
+    require(b > Z(0));
 
-using namespace mathematics;
+    Z q = a / b;
+    Z r = a % b;
+
+    if (r < Z(0))
+        --q;
+
+    return q;
+}
+
+template<class Z>
+Z ceil_div(Z a, Z b)
+{
+    return -floor_div<Z>(Z(-a), b);
+}
+
+template<class Z>
+Z mod(Z a, Z m)
+{
+    require(m > Z(0));
+
+    Z r = a % m;
+
+    if (r < Z(0))
+        r += m;
+
+    return r;
+}
+
+template<class Z>
+Z gcd(Z a, Z b)
+{
+    a = abs<Z>(a);
+    b = abs<Z>(b);
+
+    while (b != Z(0)) {
+        Z r = a % b;
+        a = b;
+        b = r;
+    }
+
+    return a;
+}
+
+template<class Z>
+Z lcm(Z a, Z b)
+{
+    if (a == Z(0) || b == Z(0))
+        return Z(0);
+
+    return abs<Z>((a / gcd<Z>(a, b)) * b);
+}
+
+template<class Z>
+Z power(Z base, Z exponent)
+{
+    require(exponent >= Z(0));
+
+    Z result = 1;
+
+    while (exponent > Z(0)) {
+        if (exponent % Z(2) != Z(0))
+            result *= base;
+
+        exponent /= Z(2);
+
+        if (exponent != Z(0))
+            base *= base;
+    }
+
+    return result;
+}
+
+template<class Z>
+Z cube(Z b)
+{
+    return b * b * b;
+}
+
+// Fracción exacta normalizada.
+template<class Z>
+struct Rational {
+    Z numerator;
+    Z denominator;
+
+    Rational(Z n, Z d)
+        : numerator(n), denominator(d)
+    {
+        require(d != Z(0));
+
+        if (denominator < Z(0)) {
+            numerator = -numerator;
+            denominator = -denominator;
+        }
+
+        Z g = gcd<Z>(numerator, denominator);
+
+        numerator /= g;
+        denominator /= g;
+    }
+};
 
 template<class Z>
 struct Coordinate3 {
@@ -253,7 +354,7 @@ Z layer_of(Z B, Coordinate3<Z> c)
 template<class Z>
 Z recursive_growth(Z p, Z k)
 {
-    require(p > Z(0));
+    require(p >= Z(2));
     require(k >= Z(0));
 
     return power(p, power(Z(3), k));
@@ -325,129 +426,10 @@ OrbitalClosure<Z> orbital_closure(Z M, Z q)
 {
     require(M > Z(0));
 
-    Z D = gcd(M, q);
+    Z D = gcd<Z>(M, q);
 
     return {D, M/D};
 }
-
-inline void require(bool condition)
-{
-    if (!condition)
-        throw std::domain_error("T-TAC: invalid mathematical premise");
-}
-
-template<class Z>
-Z abs(Z a)
-{
-    return a < Z(0) ? Z(-a) : a;
-}
-
-// División euclidiana: b > 0.
-template<class Z>
-Z floor_div(Z a, Z b)
-{
-    require(b > Z(0));
-
-    Z q = a / b;
-    Z r = a % b;
-
-    if (r < Z(0))
-        --q;
-
-    return q;
-}
-
-template<class Z>
-Z ceil_div(Z a, Z b)
-{
-    return -floor_div<Z>(-a, b);
-}
-
-template<class Z>
-Z mod(Z a, Z m)
-{
-    require(m > Z(0));
-
-    Z r = a % m;
-
-    if (r < Z(0))
-        r += m;
-
-    return r;
-}
-
-template<class Z>
-Z gcd(Z a, Z b)
-{
-    a = abs(a);
-    b = abs(b);
-
-    while (b != Z(0)) {
-        Z r = a % b;
-        a = b;
-        b = r;
-    }
-
-    return a;
-}
-
-template<class Z>
-Z lcm(Z a, Z b)
-{
-    if (a == Z(0) || b == Z(0))
-        return Z(0);
-
-    return abs<Z>((a / gcd(a, b)) * b);
-}
-
-template<class Z>
-Z power(Z base, Z exponent)
-{
-    require(exponent >= Z(0));
-
-    Z result = 1;
-
-    while (exponent > Z(0)) {
-        if (exponent % Z(2) != Z(0))
-            result *= base;
-
-        exponent /= Z(2);
-
-        if (exponent != Z(0))
-            base *= base;
-    }
-
-    return result;
-}
-
-template<class Z>
-Z cube(Z b)
-{
-    return b * b * b;
-}
-
-// Fracción exacta normalizada.
-template<class Z>
-struct Rational {
-    Z numerator;
-    Z denominator;
-
-    Rational(Z n, Z d)
-        : numerator(n), denominator(d)
-    {
-        require(d != Z(0));
-
-        if (denominator < Z(0)) {
-            numerator = -numerator;
-            denominator = -denominator;
-        }
-
-        Z g = gcd(numerator, denominator);
-
-        numerator /= g;
-        denominator /= g;
-    }
-};
 
 // T-TAC-07
 // r = (-L - By - B²z) mod p.
@@ -537,7 +519,7 @@ bool family_member(
 
     Z k = n / q;
 
-    return gcd(k, primorial(primes)) == Z(1);
+    return gcd<Z>(k, primorial(primes)) == Z(1);
 }
 
 // T-TAC-12
@@ -599,7 +581,7 @@ Z intersection_modulus(std::span<const Z> moduli)
 
     for (const Z& p : moduli) {
         require(p > Z(0));
-        m = lcm(m, p);
+        m = lcm<Z>(m, p);
     }
 
     return m;
@@ -672,7 +654,7 @@ std::optional<Z> section_residue(
 /*
  * SPARTACO — T-TAC / T-REIM
  * Autor: Ilver Villasmil
- * Archivo: modules/T_TAC/reduction.hpp
+ * Archivo: modules/T_TAC/ttac_motor.hpp
  *
  * T-TAC-17, 18, 19, 20.
  *
@@ -682,9 +664,9 @@ std::optional<Z> section_residue(
  */
 
 
-namespace spartaco::t_tac::reduction {
 
-using namespace mathematics;
+
+
 
 // T-TAC-17
 // C(d) = floor(b/d) - floor((a-1)/d).
@@ -876,7 +858,7 @@ Z family_occupation(
 /*
  * SPARTACO — T-TAC
  * Autor: Ilver Villasmil
- * Archivo: modules/T_TAC/representation.hpp
+ * Archivo: modules/T_TAC/ttac_motor.hpp
  *
  * T-TAC-21 — Conservative Toroidal Extension.
  * T-TAC-22 — Multiscale Representational Coupling.
@@ -965,7 +947,7 @@ Z cycle_period(Z M, Z P)
     require(M > Z(0));
     require(P > Z(0));
 
-    return P/gcd(M, P);
+    return P/gcd<Z>(M, P);
 }
 
 // T-TAC-21.3
@@ -1028,8 +1010,8 @@ Interval<Z> refine(
 template<class Z>
 struct ExtendedGeometry {
     Z cycle;
-    geometry::Coordinate3<Z> cube;
-    geometry::Coordinate2<Z> torus;
+    Coordinate3<Z> cube;
+    Coordinate2<Z> torus;
 };
 
 template<class Z>
@@ -1040,17 +1022,17 @@ ExtendedGeometry<Z> extended_geometry(
 {
     require(B > Z(0));
 
-    Z M = mathematics::cube(B);
+    Z M = cube(B);
     auto e = extend(L, M, n);
 
-    auto c = geometry::coordinates(
+    auto c = coordinates(
         Z(0), B, e.residue
     );
 
     return {
         e.cycle,
         c,
-        geometry::cube_to_torus(B, c)
+        cube_to_torus(B, c)
     };
 }
 
@@ -1087,7 +1069,7 @@ Z common_positions(Z V, Z delta)
 {
     require(V >= Z(0));
 
-    Z d = abs(delta);
+    Z d = abs<Z>(delta);
 
     if (d >= V)
         return Z(0);
@@ -1141,7 +1123,7 @@ Z joint_period(std::span<const Z> periods)
 
     for (const Z& P : periods) {
         require(P > Z(0));
-        Q = lcm(Q, P);
+        Q = lcm<Z>(Q, P);
     }
 
     return Q;
@@ -1156,7 +1138,7 @@ Z minimum_joint_cycle(
 
     Z Q = joint_period(periods);
 
-    return Q/gcd(Q, M);
+    return Q/gcd<Z>(Q, M);
 }
 
 // T-TAC-22.6
@@ -1417,4 +1399,69 @@ Z manifestation_latency(Z available, Z visible)
     return visible-available;
 }
 
-} // namespace spartaco::t_tac::mathematics
+
+
+// T-TAC-11: ocupación por período mínimo q W_q y densidad.
+// Premisa: q primo y base certificada completa de primos menores que q.
+template<class Z> Rational<Z> family_density(Z q, std::span<const Z> primes) {
+    return {residual_occupation(primes), factorial_period(q, primes)};
+}
+template<class Z> bool family_period_conserved(Z n, Z m, Z q, std::span<const Z> primes) {
+    require(q > Z(1)); require(n >= q*q && m >= q*q);
+    require(mod<Z>(n-m, factorial_period(q,primes)) == Z(0));
+    return family_member(n,q,primes) == family_member(m,q,primes);
+}
+// T-TAC-14: actualización exacta R_{j+1}=R_j(p-1)/p.
+template<class Z> Rational<Z> residual_update(Rational<Z> r, Z p) {
+    require(p > Z(1)); require(r.numerator >= Z(0) && r.numerator <= r.denominator);
+    return {r.numerator*(p-Z(1)), r.denominator*p};
+}
+// T-TAC-15: ocupación de la intersección modular.
+template<class Z> Z intersection_occupation(Z L,Z U,std::span<const Z> moduli) {
+    return multiples(intersection_modulus(moduli),L,U);
+}
+// T-TAC-16: para p primo, la fila tiene una clase, todas o ninguna.
+enum class SectionKind { none, all, residue };
+template<class Z> struct SectionSolution { SectionKind kind; std::optional<Z> residue; };
+template<class Z> SectionSolution<Z> section_solution(Z A,Z alpha,Z beta,Z j,Z p) {
+    require(p > Z(1));
+    if (mod(alpha,p)==Z(0)) return {mod<Z>(A+beta*j,p)==Z(0)?SectionKind::all:SectionKind::none,std::nullopt};
+    auto r=section_residue(A,alpha,beta,j,p); require(r.has_value());
+    return {SectionKind::residue,r};
+}
+// T-TAC-17: 0 <= C_dm <= C_d, m>=1.
+template<class Z> bool hereditary_bound(Z a,Z b,Z d,Z m) {
+    require(d>Z(0) && m>Z(0));
+    Z child=divisor_occupation(a,b,Z(d*m));
+    return child>=Z(0) && child<=divisor_occupation(a,b,d);
+}
+// T-TAC-23: identidad reversible en ciclos finitos.
+template<class Z> Z recover_cube(Z L,Z B,Z k,Coordinate3<Z> c) {
+    require(B>Z(0) && k>=Z(0));
+    return address(Z(L+k*cube(B)),B,c);
+}
+template<class Z> Z recover_torus(Z L,Z B,Z k,Coordinate2<Z> c) {
+    return recover_cube(L,B,k,torus_to_cube(B,c));
+}
+template<class Z> bool identity_conserved(Z L,Z B,Z n) {
+    auto e=extended_geometry(L,B,n);
+    return recover_cube(L,B,e.cycle,e.cube)==n && recover_torus(L,B,e.cycle,e.torus)==n;
+}
+// T-TAC-24: Psi_ij = Phi_j o Phi_i^{-1}.
+// Premisa: biyecciones sobre el mismo dominio de identidad.
+template<class R,class Inverse,class Forward>
+auto relational_transport(const R& r,Inverse inverse,Forward forward) {
+    return std::invoke(forward,std::invoke(inverse,r));
+}
+template<class R,std::size_t N,class Inverse,class Forward>
+auto transport_relation(const std::array<R,N>& tuple,Inverse inverse,Forward forward) {
+    using T=decltype(relational_transport(std::declval<const R&>(),inverse,forward));
+    return [&]<std::size_t... I>(std::index_sequence<I...>){return std::array<T,N>{relational_transport(tuple[I],inverse,forward)...};}(std::make_index_sequence<N>{});
+}
+template<class State,class Transform> bool representational_equivalence(const State& a,const State& b,Transform transform) {
+    return std::invoke(transform,a)==std::invoke(transform,b);
+}
+template<class State,class Encoder,class Decoder> bool encoding_conservation(const State& state,Encoder encode,Decoder decode) {
+    return std::invoke(decode,std::invoke(encode,state))==state;
+}
+} // namespace spartaco::t_tac::ttac_motor
