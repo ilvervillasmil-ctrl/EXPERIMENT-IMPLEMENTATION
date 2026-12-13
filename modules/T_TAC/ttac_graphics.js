@@ -1,6 +1,6 @@
 /* T-TAC: original controls and camera, native mathematical scene. */
 if(typeof document==='undefined'){
- let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_native.js');ready=createTTAC();} const m=await ready; const f=m.cwrap('ttac_scene','string',['string','string','string','number','string']); self.postMessage({id:d.id,result:JSON.parse(f(d.L,d.B,d.p,d.G,d.mode))});}catch(e){self.postMessage({id:d.id,result:{ok:false,error:String(e)}});}};
+ let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_bridge.js');ready=createTTAC();} const m=await ready; const f=m.cwrap('ttac_scene','string',['string','string','string','number','string']); self.postMessage({id:d.id,result:JSON.parse(f(d.L,d.B,d.p,d.G,d.mode))});}catch(e){self.postMessage({id:d.id,result:{ok:false,error:String(e)}});}};
 }else (function(){'use strict';
 const $=id=>document.getElementById(id), Lg=(es,en)=>document.documentElement.lang==='en'?en:es;
 const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,worker=null,serial=0,frame=0,cv,ctx,playing=false,last=0;
