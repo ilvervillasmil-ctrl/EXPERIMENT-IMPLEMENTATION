@@ -37,11 +37,14 @@
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 namespace spartaco::t_tac::ttac_motor {
@@ -277,6 +280,53 @@ Coordinate3<Z> coordinates(Z L, Z B, Z n)
     };
 }
 
+// Sequences as mathematical objects, not as memory layouts.
+// ··────────────────────────────────────────────────────────────────────··
+// • Sequence
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// A finite sequence (s_0,...,s_{n-1}) is the pair (n, i -> s_i), 0<=i<n.
+// A provider exposes count() = n, term(i) = s_i, value_type and index_type.
+// index_type is part of the provider: it need not be std::size_t, and the terms
+// need not be stored, contiguous or even finite in memory (generated on demand).
+// Mathematical results do not depend on how a provider obtains its terms.
+//
+// Semantic requirements on a provider (not checkable by the compiler):
+//   n = count() >= 0 and 0 <= i < n are valid arguments of term(i);
+//   term(i) is a pure function of i for the whole duration of an evaluation
+//   (the same i always yields the same value: f_t(i) = f_t'(i) at any two times
+//   t, t' of the evaluation);
+//   index_type must represent every index 0..n inclusive, since n is compared.
+// ··────────────────────────────────────────────────────────────────────··
+template<class S>
+concept Sequence = requires(const S& s, typename S::index_type i) {
+    typename S::value_type;
+    typename S::index_type;
+    { s.count() } -> std::convertible_to<typename S::index_type>;
+    { s.term(i) } -> std::convertible_to<typename S::value_type>;
+};
+
+// ··────────────────────────────────────────────────────────────────────··
+// • SpanSequence
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Adapter of a materialized contiguous range to the Sequence contract.
+// Every std::span entry point of this file that has a Sequence entry point
+// delegates to it; the span overload is only a materialized-storage adapter.
+// ··────────────────────────────────────────────────────────────────────··
+template<class Z>
+struct SpanSequence {
+    using value_type = Z;
+    using index_type = std::size_t;
+
+    std::span<const Z> data;
+
+    index_type count() const { return data.size(); }
+    const Z& term(index_type i) const { return data[i]; }
+};
+
 // T-TAC-01 — Generalización dimensional.
 // M = product(B_i).
 // ··────────────────────────────────────────────────────────────────────··
@@ -286,19 +336,29 @@ Coordinate3<Z> coordinates(Z L, Z B, Z n)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // Proposed generalization of T-TAC-01. d>=1; B_i>=1; M=product B_i.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z dimensional_capacity(std::span<const Z> bases)
+template<Sequence S>
+typename S::value_type dimensional_capacity(const S& bases)
 {
-    require(!bases.empty());
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
+    require(bases.count() > Index(0));
 
     Z M = 1;
 
-    for (const Z& B : bases) {
+    for (Index i = Index(0); i < bases.count(); i = i + Index(1)) {
+        const Z B = bases.term(i);
         require(B > Z(0));
         M *= B;
     }
 
     return M;
+}
+
+template<class Z>
+Z dimensional_capacity(std::span<const Z> bases)
+{
+    return dimensional_capacity(SpanSequence<Z>{bases});
 }
 
 // n = L + kM + sum(x_i*w_i).
@@ -309,6 +369,40 @@ Z dimensional_capacity(std::span<const Z> bases)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // w_i=product_{j<i} B_j; n=L+kM+sum x_i w_i; k>=0; 0<=x_i<B_i.
 // ··────────────────────────────────────────────────────────────────────··
+template<Sequence SB, Sequence SC>
+    requires std::same_as<typename SB::value_type, typename SC::value_type> &&
+             std::same_as<typename SB::index_type, typename SC::index_type>
+typename SB::value_type dimensional_address(
+    typename SB::value_type L,
+    typename SB::value_type k,
+    const SB& bases,
+    const SC& coordinates)
+{
+    using Z = typename SB::value_type;
+    using Index = typename SB::index_type;
+
+    require(bases.count() > Index(0));
+    require(bases.count() == coordinates.count());
+    require(k >= Z(0));
+
+    Z r = 0;
+    Z w = 1;
+
+    for (Index i = Index(0); i < bases.count(); i = Index(i + Index(1))) {
+        const Z B = bases.term(i);
+        const Z x = coordinates.term(i);
+
+        require(B > Z(0));
+        require(x >= Z(0));
+        require(x < B);
+
+        r += x*w;
+        w *= B;
+    }
+
+    return L + k*w + r;
+}
+
 template<class Z>
 Z dimensional_address(
     Z L,
@@ -316,23 +410,8 @@ Z dimensional_address(
     std::span<const Z> bases,
     std::span<const Z> coordinates)
 {
-    require(!bases.empty());
-    require(bases.size() == coordinates.size());
-    require(k >= Z(0));
-
-    Z r = 0;
-    Z w = 1;
-
-    for (std::size_t i = 0; i < bases.size(); ++i) {
-        require(bases[i] > Z(0));
-        require(coordinates[i] >= Z(0));
-        require(coordinates[i] < bases[i]);
-
-        r += coordinates[i]*w;
-        w *= bases[i];
-    }
-
-    return L + k*w + r;
+    return dimensional_address(
+        L, k, SpanSequence<Z>{bases}, SpanSequence<Z>{coordinates});
 }
 
 template<class Z>
@@ -348,28 +427,44 @@ struct DimensionalPosition {
 // MATHEMATICAL FOUNDATION / CONTRACT
 // s=n-L>=0; k=floor(s/M); r=s mod M; x_i=floor(r/w_i) mod B_i.
 // ··────────────────────────────────────────────────────────────────────··
+// Progressive emission: emit(x_i) is called once per coordinate, in order i=0..d-1,
+// and the cycle k is returned. No coordinate container is required.
+template<Sequence S, class Emit>
+typename S::value_type dimensional_inverse(
+    typename S::value_type L,
+    typename S::value_type n,
+    const S& bases,
+    Emit&& emit)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
+    require(n >= L);
+
+    Z M = dimensional_capacity(bases);
+    Z s = n - L;
+    Z r = mod(s, M);
+
+    for (Index i = Index(0); i < bases.count(); i = Index(i + Index(1))) {
+        const Z B = bases.term(i);
+        emit(Z(mod(r, B)));
+        r /= B;
+    }
+
+    return s/M;
+}
+
 template<class Z>
 DimensionalPosition<Z> dimensional_inverse(
     Z L,
     Z n,
     std::span<const Z> bases)
 {
-    require(n >= L);
+    DimensionalPosition<Z> result{Z(0), {}};
 
-    Z M = dimensional_capacity(bases);
-    Z s = n - L;
-
-    DimensionalPosition<Z> result{
-        s/M,
-        {}
-    };
-
-    Z r = mod(s, M);
-
-    for (const Z& B : bases) {
-        result.coordinates.push_back(mod(r, B));
-        r /= B;
-    }
+    result.cycle = dimensional_inverse(
+        L, n, SpanSequence<Z>{bases},
+        [&](const Z& x) { result.coordinates.push_back(x); });
 
     return result;
 }
@@ -460,13 +555,17 @@ Z boundary(Z B)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // Proposed generalization: S=product B_i - product max(B_i-2,0).
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z dimensional_boundary(std::span<const Z> bases)
+template<Sequence S>
+typename S::value_type dimensional_boundary(const S& bases)
 {
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
     Z total = dimensional_capacity(bases);
     Z inner = 1;
 
-    for (const Z& B : bases) {
+    for (Index i = Index(0); i < bases.count(); i = i + Index(1)) {
+        const Z B = bases.term(i);
         if (B <= Z(2))
             return total;
 
@@ -474,6 +573,12 @@ Z dimensional_boundary(std::span<const Z> bases)
     }
 
     return total-inner;
+}
+
+template<class Z>
+Z dimensional_boundary(std::span<const Z> bases)
+{
+    return dimensional_boundary(SpanSequence<Z>{bases});
 }
 
 // T-TAC-04
@@ -529,7 +634,7 @@ Z layer_of(Z B, Coordinate3<Z> c)
 // ··────────────────────────────────────────────────────────────────────··
 //
 // MATHEMATICAL FOUNDATION / CONTRACT
-// T-TAC-05. p>=1, k>=0; B_k=p^(3^k), B_{k+1}=B_k³.
+// T-TAC-05. p>=2, k>=0; B_k=p^(3^k), B_{k+1}=B_k³.
 // ··────────────────────────────────────────────────────────────────────··
 template<class Z>
 Z recursive_growth(Z p, Z k)
@@ -728,17 +833,27 @@ ModularOrientation<Z> orientation(Z L, Z B, Z p)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-11. W_q=product_{p<q} p; empty product=1. Caller guarantees complete distinct prime base.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z primorial(std::span<const Z> primes)
+template<Sequence S>
+typename S::value_type primorial(const S& primes)
 {
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
     Z result = 1;
 
-    for (const Z& p : primes) {
+    for (Index i = Index(0); i < primes.count(); i = i + Index(1)) {
+        const Z p = primes.term(i);
         require(p > Z(1));
         result *= p;
     }
 
     return result;
+}
+
+template<class Z>
+Z primorial(std::span<const Z> primes)
+{
+    return primorial(SpanSequence<Z>{primes});
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -748,12 +863,20 @@ Z primorial(std::span<const Z> primes)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-11. P_q=q W_q; q prime and complete smaller prime base required for family interpretation.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z factorial_period(Z q, std::span<const Z> primes)
+template<Sequence S>
+typename S::value_type factorial_period(typename S::value_type q, const S& primes)
 {
+    using Z = typename S::value_type;
+
     require(q > Z(1));
 
     return q * primorial(primes);
+}
+
+template<class Z>
+Z factorial_period(Z q, std::span<const Z> primes)
+{
+    return factorial_period(q, SpanSequence<Z>{primes});
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -763,12 +886,14 @@ Z factorial_period(Z q, std::span<const Z> primes)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // n>=q², q divides n, gcd(n/q,W_q)=1. Outside active domain returns false.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
+template<Sequence S>
 bool family_member(
-    Z n,
-    Z q,
-    std::span<const Z> primes)
+    typename S::value_type n,
+    typename S::value_type q,
+    const S& primes)
 {
+    using Z = typename S::value_type;
+
     require(q > Z(1));
 
     if (n < q*q || mod(n, q) != Z(0))
@@ -777,6 +902,15 @@ bool family_member(
     Z k = n / q;
 
     return gcd<Z>(k, primorial(primes)) == Z(1);
+}
+
+template<class Z>
+bool family_member(
+    Z n,
+    Z q,
+    std::span<const Z> primes)
+{
+    return family_member(n, q, SpanSequence<Z>{primes});
 }
 
 // T-TAC-12
@@ -827,17 +961,27 @@ Z primorial_projection(Z n, Z P, Z Q)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-14. phi(W)=product(p-1), for distinct prime factors.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z residual_occupation(std::span<const Z> primes)
+template<Sequence S>
+typename S::value_type residual_occupation(const S& primes)
 {
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
     Z result = 1;
 
-    for (const Z& p : primes) {
+    for (Index i = Index(0); i < primes.count(); i = i + Index(1)) {
+        const Z p = primes.term(i);
         require(p > Z(1));
         result *= p - Z(1);
     }
 
     return result;
+}
+
+template<class Z>
+Z residual_occupation(std::span<const Z> primes)
+{
+    return residual_occupation(SpanSequence<Z>{primes});
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -847,13 +991,19 @@ Z residual_occupation(std::span<const Z> primes)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-14. rho=phi(W)/W, exact rational.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Rational<Z> residual_density(std::span<const Z> primes)
+template<Sequence S>
+Rational<typename S::value_type> residual_density(const S& primes)
 {
     return {
         residual_occupation(primes),
         primorial(primes)
     };
+}
+
+template<class Z>
+Rational<Z> residual_density(std::span<const Z> primes)
+{
+    return residual_density(SpanSequence<Z>{primes});
 }
 
 // T-TAC-15
@@ -866,17 +1016,27 @@ Rational<Z> residual_density(std::span<const Z> primes)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-15. Q=lcm(m_i), m_i>0; empty list gives 1.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z intersection_modulus(std::span<const Z> moduli)
+template<Sequence S>
+typename S::value_type intersection_modulus(const S& moduli)
 {
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
     Z m = 1;
 
-    for (const Z& p : moduli) {
+    for (Index i = Index(0); i < moduli.count(); i = i + Index(1)) {
+        const Z p = moduli.term(i);
         require(p > Z(0));
         m = lcm<Z>(m, p);
     }
 
     return m;
+}
+
+template<class Z>
+Z intersection_modulus(std::span<const Z> moduli)
+{
+    return intersection_modulus(SpanSequence<Z>{moduli});
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -886,12 +1046,22 @@ Z intersection_modulus(std::span<const Z> moduli)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-15. All m_i divide n iff lcm(m_i) divides n.
 // ··────────────────────────────────────────────────────────────────────··
+template<Sequence S>
+bool modular_intersection(
+    typename S::value_type n,
+    const S& moduli)
+{
+    using Z = typename S::value_type;
+
+    return mod(n, intersection_modulus(moduli)) == Z(0);
+}
+
 template<class Z>
 bool modular_intersection(
     Z n,
     std::span<const Z> moduli)
 {
-    return mod(n, intersection_modulus(moduli)) == Z(0);
+    return modular_intersection(n, SpanSequence<Z>{moduli});
 }
 
 // Inversión modular exacta.
@@ -1033,6 +1203,102 @@ bool hereditary_annulment(Z a, Z b, Z d)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-18. Signed subset expansion from divisor d and suffix i; prune C(d)=0. Caller supplies valid suffix and distinct primes.
 // ··────────────────────────────────────────────────────────────────────··
+
+// Continuation of the expansion: (next suffix index, divisor, sign).
+// It is a mathematical object, independent of where it is stored.
+template<class Z, class Index = std::size_t>
+struct MobiusContinuation {
+    Index next;
+    Z d;
+    bool positive;
+};
+
+// ··────────────────────────────────────────────────────────────────────··
+// • ContinuationStore
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// Storage of pending continuations is instrumental, not mathematical: any LIFO
+// container of frames C (empty, back, push_back, pop_back) yields the same value.
+// std::vector is only the default adapter. A store passed in must be empty on
+// entry and is left empty on return.
+// ··────────────────────────────────────────────────────────────────────··
+template<class Store, class Frame>
+concept ContinuationStore = requires(Store& st, Frame f) {
+    { st.empty() } -> std::convertible_to<bool>;
+    { st.back() } -> std::convertible_to<Frame&>;
+    st.push_back(f);
+    st.pop_back();
+};
+
+template<Sequence S, class Store>
+    requires ContinuationStore<Store, MobiusContinuation<typename S::value_type, typename S::index_type>>
+typename S::value_type mobius_branch(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes,
+    typename S::index_type i,
+    typename S::value_type d,
+    bool positive,
+    Store& pending)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
+    require(pending.empty());
+
+    Z C = divisor_occupation(a, b, d);
+
+    if (C == Z(0))
+        return Z(0);
+
+    Z result = positive ? C : Z(-C);
+
+    // The expansion is evaluated over an explicit continuation state
+    // (next suffix index, divisor, sign), not over the call stack.
+    pending.push_back({i, d, positive});
+
+    while (!pending.empty()) {
+        auto& c = pending.back();
+
+        if (!(c.next < primes.count())) {
+            pending.pop_back();
+            continue;
+        }
+
+        const Index j = c.next;
+        c.next = Index(j + Index(1));
+
+        const Z p = primes.term(j);
+        require(p > Z(1));
+
+        const Z child_d = Z(c.d*p);
+        const bool child_positive = !c.positive;
+        const Z child_C = divisor_occupation(a, b, child_d);
+
+        if (child_C == Z(0))
+            continue;
+
+        result += child_positive ? child_C : Z(-child_C);
+        pending.push_back({Index(j + Index(1)), child_d, child_positive});
+    }
+
+    return result;
+}
+
+template<Sequence S>
+typename S::value_type mobius_branch(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes,
+    typename S::index_type i,
+    typename S::value_type d,
+    bool positive)
+{
+    std::vector<MobiusContinuation<typename S::value_type, typename S::index_type>> pending;
+    return mobius_branch(a, b, primes, i, d, positive, pending);
+}
+
 template<class Z>
 Z mobius_branch(
     Z a,
@@ -1042,27 +1308,7 @@ Z mobius_branch(
     Z d,
     bool positive)
 {
-    Z C = divisor_occupation(a, b, d);
-
-    if (C == Z(0))
-        return Z(0);
-
-    Z result = positive ? C : Z(-C);
-
-    for (std::size_t j = i; j < primes.size(); ++j) {
-        require(primes[j] > Z(1));
-
-        result += mobius_branch<Z>(
-            a,
-            b,
-            primes,
-            j+1,
-            Z(d*primes[j]),
-            !positive
-        );
-    }
-
-    return result;
+    return mobius_branch(a, b, SpanSequence<Z>{primes}, i, d, positive);
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -1072,29 +1318,60 @@ Z mobius_branch(
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-18. H=sum_{d|W} mu(d) C(d), W squarefree.
 // ··────────────────────────────────────────────────────────────────────··
+template<Sequence S, class Store>
+    requires ContinuationStore<Store, MobiusContinuation<typename S::value_type, typename S::index_type>>
+typename S::value_type mobius_occupation(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes,
+    Store& pending)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
+    if (b < a)
+        return Z(0);
+
+    return mobius_branch(
+        a, b, primes, Index(0), Z(1), true, pending
+    );
+}
+
+template<Sequence S>
+typename S::value_type mobius_occupation(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes)
+{
+    std::vector<MobiusContinuation<typename S::value_type, typename S::index_type>> pending;
+    return mobius_occupation(a, b, primes, pending);
+}
+
 template<class Z>
 Z mobius_occupation(
     Z a,
     Z b,
     std::span<const Z> primes)
 {
-    if (b < a)
-        return Z(0);
-
-    return mobius_branch(
-        a, b, primes, 0, Z(1), true
-    );
+    return mobius_occupation(a, b, SpanSequence<Z>{primes});
 }
 
 // T-TAC-19
 // Equivalencia del estado aritmético reducido.
-template<class Z>
+template<class Z, class Index = std::size_t>
 struct ReducedState {
-    std::size_t i;
+    Index i;
     Z A;
     Z B;
 
     bool operator==(const ReducedState&) const = default;
+};
+
+// Continuation of the structural recurrence: a reduced state and its sign.
+template<class Z, class Index = std::size_t>
+struct RecurrenceContinuation {
+    ReducedState<Z, Index> state;
+    bool positive;
 };
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -1104,12 +1381,12 @@ struct ReducedState {
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-19. (i,A,B)=(i,floor((a-1)/d),floor(b/d)); equivalence is relative to a fixed prime suffix.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-ReducedState<Z> reduce_state(
+template<class Z, class Index = std::size_t>
+ReducedState<Z, Index> reduce_state(
     Z a,
     Z b,
     Z d,
-    std::size_t i)
+    std::type_identity_t<Index> i)
 {
     require(d > Z(0));
     require(a <= b);
@@ -1138,44 +1415,174 @@ ReducedState<Z> reduce_state(
 // T-TAC-20. F(i,A,B)=F(i+1,A,B)-F(i+1,floor(A/p_i),floor(B/p_i)).
 // F(i,A,A)=0; F(r,A,B)=B-A with zero-based indexing and r=prime count.
 // Distinct primes are essential: p_j divides p_i*m iff p_j divides m for j>i.
+//
+// PROOF (proposed for incorporation into T-TAC-20; the treatise lists the formal
+// proof as pending, so this block is a proposal and not part of the treatise text).
+// Definition. For integers A<=B and distinct primes p_0..p_{r-1}:
+//   F(i,A,B) = #{ n in (A,B] : p_j does not divide n for every j>=i }.
+// Terminal cases. If A=B the interval (A,B] is empty, so F(i,A,A)=0.
+//   For i=r the condition is vacuous, so F(r,A,B)=|(A,B]|=B-A.
+// Recurrence. The integers counted by F(i+1,A,B) are those of (A,B] with no
+//   p_j, j>i, dividing them. Those also counted by F(i,A,B) are exactly the ones
+//   not divisible by p_i; hence F(i,A,B)=F(i+1,A,B)-E, where E is the number of
+//   n in (A,B] divisible by p_i and by no p_j with j>i.
+//   Write n=p_i*m. Then A<p_i*m<=B <=> floor(A/p_i)<m<=floor(B/p_i).
+//   For j>i, p_j is a prime different from p_i, so p_j | p_i*m <=> p_j | m.
+//   Therefore n -> m is a bijection from the set counted by E onto
+//   { m in (floor(A/p_i),floor(B/p_i)] : p_j does not divide m, j>i },
+//   whose cardinality is F(i+1,floor(A/p_i),floor(B/p_i)). Hence the recurrence.
+// Occupation. H(a,b,W)=F(0,a-1,b): the integers of [a,b] coprime to W=prod p_j. QED
+//
+// Evaluation: signed sum of the leaves of the recurrence tree over an explicit
+// continuation store (see ContinuationStore); no call-stack depth is involved.
 // ··────────────────────────────────────────────────────────────────────··
+template<Sequence S, class Store>
+    requires ContinuationStore<Store, RecurrenceContinuation<typename S::value_type, typename S::index_type>>
+typename S::value_type structural_recurrence(
+    const S& primes,
+    ReducedState<typename S::value_type, typename S::index_type> state,
+    Store& pending)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
+    require(state.i <= primes.count());
+    require(state.A <= state.B);
+    require(pending.empty());
+
+    // F(state) is the signed sum of the leaves of the recurrence tree.
+    // Pending states and signs form an explicit continuation, not a call stack.
+    Z total = Z(0);
+
+    pending.push_back({state, true});
+
+    while (!pending.empty()) {
+        const RecurrenceContinuation<Z, Index> c = pending.back();
+        pending.pop_back();
+
+        if (c.state.A == c.state.B)
+            continue;
+
+        if (c.state.i == primes.count()) {
+            const Z leaf = c.state.B-c.state.A;
+            total += c.positive ? leaf : Z(-leaf);
+            continue;
+        }
+
+        const Z p = primes.term(c.state.i);
+
+        require(p > Z(1));
+
+        const Index next = Index(c.state.i + Index(1));
+
+        pending.push_back({{next, c.state.A, c.state.B}, c.positive});
+        pending.push_back({
+            {next, floor_div(c.state.A, p), floor_div(c.state.B, p)},
+            !c.positive
+        });
+    }
+
+    return total;
+}
+
+template<Sequence S>
+typename S::value_type structural_recurrence(
+    const S& primes,
+    ReducedState<typename S::value_type, typename S::index_type> state)
+{
+    std::vector<RecurrenceContinuation<typename S::value_type, typename S::index_type>> pending;
+    return structural_recurrence(primes, state, pending);
+}
+
 template<class Z>
 Z structural_recurrence(
     std::span<const Z> primes,
     ReducedState<Z> state)
 {
-    require(state.i <= primes.size());
+    return structural_recurrence(SpanSequence<Z>{primes}, state);
+}
+
+// ··────────────────────────────────────────────────────────────────────··
+// • structural_recurrence_consolidated
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-REIM refinement of T-TAC-20, independent and verifiable against it.
+// Equivalent reduced states (same level i, same pair (A,B), T-TAC-19) have the
+// same F. The recurrence is linear, so the leaves of level i can be grouped:
+//   F(i0,A0,B0) = sum over level-i states (A,B) of c_i(A,B) * F(i,A,B),
+//   c_{i+1}(A,B)               += c_i(A,B),
+//   c_{i+1}(floor(A/p_i),floor(B/p_i)) -= c_i(A,B),
+// with c_{i0}(A0,B0)=1, states with A=B dropped (F=0) and zero multiplicities
+// dropped. At level r: F = sum c_r(A,B)*(B-A).
+// Result equals structural_recurrence exactly; the number of live states per level
+// is bounded by the number of distinct (A,B), not by 2^(levels). Multiplicities
+// are exact integers of Z. The std::map is instrumental storage only.
+// Difference of validation: require(p>1) is checked only on levels that still
+// hold a live state; a level where every state cancelled is not inspected.
+// ··────────────────────────────────────────────────────────────────────··
+template<Sequence S>
+typename S::value_type structural_recurrence_consolidated(
+    const S& primes,
+    ReducedState<typename S::value_type, typename S::index_type> state)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+    using Level = std::map<std::pair<Z, Z>, Z>;
+
+    require(state.i <= primes.count());
     require(state.A <= state.B);
 
-    if (state.A == state.B)
-        return Z(0);
+    Level level;
 
-    if (state.i == primes.size())
-        return state.B-state.A;
+    if (state.A != state.B)
+        level[{state.A, state.B}] = Z(1);
 
-    const Z& p = primes[state.i];
+    for (Index i = state.i; i < primes.count() && !level.empty();
+         i = Index(i + Index(1))) {
+        const Z p = primes.term(i);
 
-    require(p > Z(1));
+        require(p > Z(1));
 
-    Z total = structural_recurrence<Z>(
-        primes,
-        {
-            state.i+1,
-            state.A,
-            state.B
+        Level next;
+
+        for (const auto& [key, c] : level) {
+            const Z A = key.first;
+            const Z B = key.second;
+
+            next[{A, B}] += c;
+
+            const Z A2 = floor_div(A, p);
+            const Z B2 = floor_div(B, p);
+
+            if (A2 != B2)
+                next[{A2, B2}] -= c;
         }
-    );
 
-    Z excluded = structural_recurrence<Z>(
-        primes,
-        {
-            state.i+1,
-            floor_div(state.A, p),
-            floor_div(state.B, p)
+        for (auto it = next.begin(); it != next.end();) {
+            if (it->second == Z(0))
+                it = next.erase(it);
+            else
+                ++it;
         }
-    );
 
-    return total-excluded;
+        level = std::move(next);
+    }
+
+    Z total = Z(0);
+
+    for (const auto& [key, c] : level)
+        total += Z(c*(key.second-key.first));
+
+    return total;
+}
+
+template<class Z>
+Z structural_recurrence_consolidated(
+    std::span<const Z> primes,
+    ReducedState<Z> state)
+{
+    return structural_recurrence_consolidated(SpanSequence<Z>{primes}, state);
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -1185,19 +1592,79 @@ Z structural_recurrence(
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-20. H(a,b,W)=F(0,a-1,b), inclusive interval.
 // ··────────────────────────────────────────────────────────────────────··
+template<Sequence S, class Store>
+    requires ContinuationStore<Store, RecurrenceContinuation<typename S::value_type, typename S::index_type>>
+typename S::value_type reduced_occupation(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes,
+    Store& pending)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
+    if (b < a)
+        return Z(0);
+
+    return structural_recurrence(
+        primes,
+        ReducedState<Z, Index>{Index(0), Z(a-Z(1)), b},
+        pending
+    );
+}
+
+template<Sequence S>
+typename S::value_type reduced_occupation(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes)
+{
+    std::vector<RecurrenceContinuation<typename S::value_type, typename S::index_type>> pending;
+    return reduced_occupation(a, b, primes, pending);
+}
+
 template<class Z>
 Z reduced_occupation(
     Z a,
     Z b,
     std::span<const Z> primes)
 {
+    return reduced_occupation(a, b, SpanSequence<Z>{primes});
+}
+
+// ··────────────────────────────────────────────────────────────────────··
+// • reduced_occupation_consolidated
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+// T-TAC-20 with algebraic consolidation of equivalent states (T-TAC-19).
+// H(a,b,W)=F(0,a-1,b); equal to reduced_occupation.
+// ··────────────────────────────────────────────────────────────────────··
+template<Sequence S>
+typename S::value_type reduced_occupation_consolidated(
+    typename S::value_type a,
+    typename S::value_type b,
+    const S& primes)
+{
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
     if (b < a)
         return Z(0);
 
-    return structural_recurrence<Z>(
+    return structural_recurrence_consolidated(
         primes,
-        {0, Z(a-Z(1)), b}
+        ReducedState<Z, Index>{Index(0), Z(a-Z(1)), b}
     );
+}
+
+template<class Z>
+Z reduced_occupation_consolidated(
+    Z a,
+    Z b,
+    std::span<const Z> primes)
+{
+    return reduced_occupation_consolidated(a, b, SpanSequence<Z>{primes});
 }
 
 // T-TAC-12
@@ -1209,13 +1676,15 @@ Z reduced_occupation(
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-12. a=max(q,ceil(L/q)); b=floor(U/q); count coprime to W_q in [a,b].
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z family_occupation(
-    Z q,
-    Z L,
-    Z U,
-    std::span<const Z> previous_primes)
+template<Sequence S>
+typename S::value_type family_occupation(
+    typename S::value_type q,
+    typename S::value_type L,
+    typename S::value_type U,
+    const S& previous_primes)
 {
+    using Z = typename S::value_type;
+
     require(q > Z(1));
 
     if (U < L)
@@ -1230,6 +1699,16 @@ Z family_occupation(
     return reduced_occupation(
         a, b, previous_primes
     );
+}
+
+template<class Z>
+Z family_occupation(
+    Z q,
+    Z L,
+    Z U,
+    std::span<const Z> previous_primes)
+{
+    return family_occupation(q, L, U, SpanSequence<Z>{previous_primes});
 }
 
 
@@ -1594,14 +2073,24 @@ Z modular_reduction(Z L, Z B, Z Q, Z x)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-22.4. O_q=h phi(W_q) for h complete periods within active family domain.
 // ··────────────────────────────────────────────────────────────────────··
+template<Sequence S>
+typename S::value_type periodic_occupation(
+    typename S::value_type h,
+    const S& primes)
+{
+    using Z = typename S::value_type;
+
+    require(h >= Z(0));
+
+    return h*residual_occupation(primes);
+}
+
 template<class Z>
 Z periodic_occupation(
     Z h,
     std::span<const Z> primes)
 {
-    require(h >= Z(0));
-
-    return h*residual_occupation(primes);
+    return periodic_occupation(h, SpanSequence<Z>{primes});
 }
 
 // T-TAC-22.5
@@ -1613,17 +2102,27 @@ Z periodic_occupation(
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-22.5. Q=lcm(P_i).
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z joint_period(std::span<const Z> periods)
+template<Sequence S>
+typename S::value_type joint_period(const S& periods)
 {
+    using Z = typename S::value_type;
+    using Index = typename S::index_type;
+
     Z Q = 1;
 
-    for (const Z& P : periods) {
+    for (Index i = Index(0); i < periods.count(); i = i + Index(1)) {
+        const Z P = periods.term(i);
         require(P > Z(0));
         Q = lcm<Z>(Q, P);
     }
 
     return Q;
+}
+
+template<class Z>
+Z joint_period(std::span<const Z> periods)
+{
+    return joint_period(SpanSequence<Z>{periods});
 }
 
 // ··────────────────────────────────────────────────────────────────────··
@@ -1633,16 +2132,26 @@ Z joint_period(std::span<const Z> periods)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-22.5. T=Q/gcd(Q,M).
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Z minimum_joint_cycle(
-    Z M,
-    std::span<const Z> periods)
+template<Sequence S>
+typename S::value_type minimum_joint_cycle(
+    typename S::value_type M,
+    const S& periods)
 {
+    using Z = typename S::value_type;
+
     require(M > Z(0));
 
     Z Q = joint_period(periods);
 
     return Q/gcd<Z>(Q, M);
+}
+
+template<class Z>
+Z minimum_joint_cycle(
+    Z M,
+    std::span<const Z> periods)
+{
+    return minimum_joint_cycle(M, SpanSequence<Z>{periods});
 }
 
 // T-TAC-22.6
@@ -1796,13 +2305,18 @@ struct Occupation {
 // MATHEMATICAL FOUNDATION / CONTRACT
 // O=sum O_i; K=sum K_i; 0<=O_i<=K_i. Regions must be disjoint; density O/K only for K>0.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z>
-Occupation<Z> consolidate(
-    std::span<const Occupation<Z>> regions)
+template<Sequence S>
+auto consolidate(const S& regions)
 {
+    using O = typename S::value_type;
+    using Index = typename S::index_type;
+    using Z = std::remove_cvref_t<decltype(std::declval<const O&>().occupied)>;
+
     Occupation<Z> result{Z(0), Z(0)};
 
-    for (const auto& r : regions) {
+    for (Index i = Index(0); i < regions.count(); i = Index(i + Index(1))) {
+        const O r = regions.term(i);
+
         require(r.capacity >= Z(0));
         require(r.occupied >= Z(0));
         require(r.occupied <= r.capacity);
@@ -1812,6 +2326,13 @@ Occupation<Z> consolidate(
     }
 
     return result;
+}
+
+template<class Z>
+Occupation<Z> consolidate(
+    std::span<const Occupation<Z>> regions)
+{
+    return consolidate(SpanSequence<Occupation<Z>>{regions});
 }
 
 // Cuantización exacta con redondeo al más próximo.
@@ -1887,21 +2408,31 @@ DifferentialRegion<Z> differential_region(
 // MATHEMATICAL FOUNDATION / CONTRACT
 // Delta={i: before_i != after_i}; returns |Delta|. Equal-length states; no transfer policy.
 // ··────────────────────────────────────────────────────────────────────··
+template<class Z, Sequence S1, Sequence S2>
+    requires std::same_as<typename S1::index_type, typename S2::index_type>
+Z changed_positions(const S1& before, const S2& after)
+{
+    using Index = typename S1::index_type;
+
+    require(before.count() == after.count());
+
+    Z count = 0;
+
+    for (Index i = Index(0); i < before.count(); i = Index(i + Index(1))) {
+        if (!(before.term(i) == after.term(i)))
+            ++count;
+    }
+
+    return count;
+}
+
 template<class Z, class State>
 Z changed_positions(
     std::span<const State> before,
     std::span<const State> after)
 {
-    require(before.size() == after.size());
-
-    Z count = 0;
-
-    for (std::size_t i = 0; i < before.size(); ++i) {
-        if (!(before[i] == after[i]))
-            ++count;
-    }
-
-    return count;
+    return changed_positions<Z>(
+        SpanSequence<State>{before}, SpanSequence<State>{after});
 }
 
 // Tiempo de navegación lineal uniforme.
@@ -2019,8 +2550,11 @@ Z manifestation_latency(Z available, Z visible)
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-11. rho_q=phi(W_q)/(qW_q), active full-period density.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z> Rational<Z> family_density(Z q, std::span<const Z> primes) {
+template<Sequence S> Rational<typename S::value_type> family_density(typename S::value_type q, const S& primes) {
     return {residual_occupation(primes), factorial_period(q, primes)};
+}
+template<class Z> Rational<Z> family_density(Z q, std::span<const Z> primes) {
+    return family_density(q, SpanSequence<Z>{primes});
 }
 // ··────────────────────────────────────────────────────────────────────··
 // • family_period_conserved
@@ -2029,10 +2563,14 @@ template<class Z> Rational<Z> family_density(Z q, std::span<const Z> primes) {
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-11. n,m>=q²; n-m divisible by qW_q implies equal family membership.
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z> bool family_period_conserved(Z n, Z m, Z q, std::span<const Z> primes) {
+template<Sequence S> bool family_period_conserved(typename S::value_type n, typename S::value_type m, typename S::value_type q, const S& primes) {
+    using Z = typename S::value_type;
     require(q > Z(1)); require(n >= q*q && m >= q*q);
     require(mod<Z>(n-m, factorial_period(q,primes)) == Z(0));
     return family_member(n,q,primes) == family_member(m,q,primes);
+}
+template<class Z> bool family_period_conserved(Z n, Z m, Z q, std::span<const Z> primes) {
+    return family_period_conserved(n, m, q, SpanSequence<Z>{primes});
 }
 // T-TAC-14: actualización exacta R_{j+1}=R_j(p-1)/p.
 // ··────────────────────────────────────────────────────────────────────··
@@ -2054,8 +2592,11 @@ template<class Z> Rational<Z> residual_update(Rational<Z> r, Z p) {
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-15. Count multiples of lcm(m_i) in inclusive [L,U].
 // ··────────────────────────────────────────────────────────────────────··
-template<class Z> Z intersection_occupation(Z L,Z U,std::span<const Z> moduli) {
+template<Sequence S> typename S::value_type intersection_occupation(typename S::value_type L,typename S::value_type U,const S& moduli) {
     return multiples(intersection_modulus(moduli),L,U);
+}
+template<class Z> Z intersection_occupation(Z L,Z U,std::span<const Z> moduli) {
+    return intersection_occupation(L, U, SpanSequence<Z>{moduli});
 }
 // T-TAC-16: para p primo, la fila tiene una clase, todas o ninguna.
 enum class SectionKind { none, all, residue };
@@ -2139,6 +2680,25 @@ auto relational_transport(const R& r,Inverse inverse,Forward forward) {
 // MATHEMATICAL FOUNDATION / CONTRACT
 // T-TAC-24. Apply Psi_ij componentwise to an N-ary tuple; preserves transported relation under bijective premises.
 // ··────────────────────────────────────────────────────────────────────··
+// Dynamic arity: emit(Psi(t_i)) is called once per component, in order; the
+// number of components is returned. Neither N nor a container is required.
+template<Sequence S, class Inverse, class Forward, class Emit>
+typename S::index_type transport_relation(
+    const S& tuple,
+    Inverse inverse,
+    Forward forward,
+    Emit&& emit)
+{
+    using Index = typename S::index_type;
+
+    Index i = Index(0);
+
+    for (; i < tuple.count(); i = Index(i + Index(1)))
+        emit(relational_transport(tuple.term(i), inverse, forward));
+
+    return i;
+}
+
 template<class R,std::size_t N,class Inverse,class Forward>
 auto transport_relation(const std::array<R,N>& tuple,Inverse inverse,Forward forward) {
     using T=decltype(relational_transport(std::declval<const R&>(),inverse,forward));
