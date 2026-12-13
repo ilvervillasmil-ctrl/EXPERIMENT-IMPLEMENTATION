@@ -462,6 +462,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 }
 </style>
 <script src="modules/auditor/bridge.js"></script>
+<script src="modules/certificates/certificates.js"></script>
 <script id="laboratorio-js">
 /* =====================================================================
  * LABORATORIO MATEMÁTICO · ocupación aritmética por potencias
@@ -481,12 +482,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
     { m: 4, label: 'm=4', tag: 'Cuarta' },
     { m: 5, label: 'm=5', tag: 'Quinta' }
   ];
-  var LIMITS = {
-    2: { AMAX: 299, BMAX: 300 },
-    3: { AMAX: 199, BMAX: 200 },
-    4: { AMAX: 54,  BMAX: 55  },
-    5: { AMAX: 24,  BMAX: 25  }
-  };
+  var LIMITS = {}; // filled from T-TAC (lab_limits); no hand-written bounds
   var DEF_M = {
     2: { a: 11, b: 26 },
     3: { a: 10, b: 11 },
@@ -659,93 +655,9 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   };
   function T() { var l = 'es'; try { l = lang; } catch (e) {} return I18N[l === 'en' ? 'en' : 'es']; }
   function $(id) { return document.getElementById(id); }
-  function ipow(base, exp) { var r = 1; for (var i = 0; i < exp; i++) r *= base; return r; }
   function fmt(n) { try { return n.toLocaleString('es-ES'); } catch (e) { return String(n); } }
 
-  /* ---------- núcleo aritmético exacto ---------- */
-  function compute(a, b, m) {
-    var lo = ipow(a, m), hi = ipow(b, m), K = hi - lo, i, j, x;
-
-    var spf = new Uint32Array(hi);
-    for (i = 2; i < hi; i++) {
-      if (spf[i] === 0) { spf[i] = i; if (i * i < hi) for (j = i * i; j < hi; j += i) if (spf[j] === 0) spf[j] = i; }
-    }
-
-    var direct = {}, ex = {}, primes = [], O = 0, omegaCount = {};
-    for (x = lo; x < hi; x++) {
-      var q0 = spf[x];
-      if (q0 === x) { primes.push(x); }
-      else {
-        direct[q0] = (direct[q0] || 0) + 1; O++;
-        if (!ex[q0]) ex[q0] = [];
-        if (ex[q0].length < 8) ex[q0].push(x);
-        var om = 0, y = x;
-        while (y > 1) { y = y / spf[y]; om++; }
-        if (!omegaCount[q0]) omegaCount[q0] = { two: 0, three: 0, more: 0, max: 0 };
-        if (om === 2) omegaCount[q0].two++;
-        else if (om === 3) omegaCount[q0].three++;
-        else omegaCount[q0].more++;
-        if (om > omegaCount[q0].max) omegaCount[q0].max = om;
-      }
-    }
-
-    var pr = [];
-    for (i = 2; i * i < hi; i++) if (spf[i] === i) pr.push(i);
-
-    var cao = [], allOk = true;
-    pr.forEach(function (q, idx) {
-      var Lq = Math.max(q, Math.ceil(lo / q));
-      var Uq = Math.floor((hi - 1) / q);
-
-
-      var tc = 0;
-      var BLOCK = 65536;
-      for (var start = Lq; start <= Uq;) {
-        var length = Math.min(BLOCK, Uq - start + 1);
-        var end = start + length - 1;
-        var occupied = new Uint8Array(length);
-        for (var pi = 0; pi < idx; pi++) {
-          var p = pr[pi];
-          for (var k = Math.ceil(start / p) * p; k <= end; k += p) occupied[k - start] = 1;
-        }
-        for (var j = 0; j < length; j++) if (!occupied[j]) tc++;
-        start = end + 1;
-      }
-
-      var mob = 0, terms = 0;
-      if (Uq >= Lq) {
-        (function rec(kk, d, mu) {
-          mob += mu * (Math.floor(Uq / d) - Math.floor((Lq - 1) / d)); terms++;
-          for (var z = kk; z < idx; z++) { if (pr[z] > Math.floor(Uq / d)) break; rec(z + 1, d * pr[z], -mu); }
-        })(0, 1, 1);
-      }
-
-      var dv = direct[q] || 0;
-      var good = (tc === dv) && (mob === dv);
-      if (!good) allOk = false;
-
-      var maxOmBound = 0, pp = 1n, Q = BigInt(q), H = BigInt(hi);
-      while (pp <= (H - 1n) / Q) { pp *= Q; maxOmBound++; }
-
-      cao.push({
-        q: q, L: Lq, U: Uq, tc: tc, mob: mob, dir: dv, terms: terms, ok: good,
-        maxOmBound: maxOmBound, omActual: omegaCount[q] || null
-      });
-    });
-
-    var O_tc  = cao.reduce(function (s, r) { return s + r.tc; }, 0);
-    var O_mob = cao.reduce(function (s, r) { return s + r.mob; }, 0);
-    var A = primes.length, A_rec = K - O_tc;
-
-    return {
-      a: a, b: b, m: m, lo: lo, hi: hi, K: K,
-      spf: spf, direct: direct, ex: ex, primes: primes,
-      O: O, O_tc: O_tc, O_mob: O_mob, A: A, A_rec: A_rec,
-      cao: cao, omegaCount: omegaCount,
-      caoOk: allOk && O_tc === O && O_mob === O,
-      conserv: (K === O + A) && (A_rec === A)
-    };
-  }
+  /* ---------- la aritmética del dominio la calcula T-TAC (ttac_lab) ---------- */
 
   /* ---------- estado ---------- */
   var S = { a: DEF_M[2].a, b: DEF_M[2].b, m: 2, unit: false, sel: null, R: null };
@@ -1305,7 +1217,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   function render(skipCompute) {
     if(skipCompute){if(S.R) paint();return;}
     stopLab(); var epoch=labEpoch;
-    var lim=LIMITS[S.m]; S.b=Math.min(lim.BMAX,Math.max(S.a+1,S.b));
+    var lim=LIMITS[S.m]; if(!lim){$('lab-status').textContent='Error: límites de T-TAC no disponibles';return;} S.b=Math.min(lim.BMAX,Math.max(S.a+1,S.b));
     S.R=null; geo=null; pageOffset=0; selectedNumber=null; primeOffset=0;
     $('lab-results').style.display='none'; $('lab-cancel').disabled=false;
     $('lab-a').value=S.a; $('lab-b').value=S.b; $('lab-unit').checked=S.unit; applyLimits();
@@ -1313,22 +1225,13 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
     $('lab-status').textContent='Calculando / Computing…';
     labTimer=setTimeout(function(){
       if(epoch!==labEpoch)return;
-      var url;
       function fail(message){if(epoch!==labEpoch)return;stopLab();$('lab-status').textContent='Error: '+message;}
-      try {
-        var source=ipow.toString()+'\n'+compute.toString()+'\nself.onmessage=function(e){try{var d=e.data,r=compute(d.a,d.b,d.m);self.postMessage({result:r},[r.spf.buffer]);}catch(err){self.postMessage({error:String(err)});}};';
-        url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
-        labWorker=new Worker(url);
-        labWorker.onerror=function(e){fail(e.message||'Worker');};
-        labWorker.onmessageerror=function(){fail('Invalid worker message');};
-        labWorker.onmessage=function(e){
-          if(epoch!==labEpoch)return;
-          if(e.data.error){fail(e.data.error);return;}
-          S.R=e.data.result; stopLab(); $('lab-results').style.display='';
-          try{paint();$('lab-status').textContent='Listo / Ready';}catch(err){$('lab-status').textContent='Error: '+err;}
-        };
-        labWorker.postMessage({a:S.a,b:S.b,m:S.m});
-      }catch(err){fail(String(err));}finally{if(url)URL.revokeObjectURL(url);}
+      if(typeof window.ttacLab!=='function'){fail('motor T-TAC no cargado');return;}
+      window.ttacLab(String(S.a),String(S.b),String(S.m)).then(function(r){
+        if(epoch!==labEpoch)return;
+        S.R=r; stopLab(); $('lab-results').style.display='';
+        try{paint();$('lab-status').textContent='Listo / Ready';}catch(err){$('lab-status').textContent='Error: '+err;}
+      },function(e){fail(String(e&&e.message||e));});
     },80);
   }
 
@@ -1414,7 +1317,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
       return;
     }
     var r = R.cao.filter(function (x) { return x.q === g; })[0];
-    var qm = ipow(g, 2), ex = (R.ex[g] || []).map(function (n) { return g + '·' + (n / g) + ' = ' + n; }).join(', ');
+    var qm = r.q2, ex = (R.ex[g] || []).map(function (n) { return g + '·' + (n / g) + ' = ' + n; }).join(', ');
     var wp = R.cao.filter(function(x){return x.q < g;}).map(function(x){return x.q;});
     var Wq_txt = wp.length ? wp.join('·') : '1';
     var om = r.omActual;
@@ -1436,7 +1339,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 
   function show() { if (!S.R) {if(!labWorker && !labTimer) render();} else paint(); }
 
-  function init() {
+  function start() {
     if (!build()) return;
     var orig = window.showTab;
     window.showTab = function (v) {
@@ -1458,7 +1361,13 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
       if (!$('view-lab').classList.contains('hidden')) paint();
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   }
-  window.__labCompute = compute;
+  function loadLimits() {
+    if (typeof window.ttacCall !== 'function') return Promise.reject(new Error('motor T-TAC no cargado'));
+    return Promise.all([2, 3, 4, 5].map(function (mm) {
+      return window.ttacCall('lab_limits', [String(mm)]).then(function (r) { LIMITS[mm] = { AMAX: Number(r.AMAX), BMAX: Number(r.BMAX) }; });
+    }));
+  }
+  function init() { loadLimits().then(start, function (e) { console.error('Laboratorio: ' + (e && e.message || e)); }); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
@@ -1544,7 +1453,8 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 <h2 data-i18n="p2Title"></h2>
 <p class="note" data-i18n="p2Help"></p>
 <div class="actions">
-<button class="btn secondary" id="btn-example" onclick="loadExample()" data-i18n="btnExample71"></button>
+<label for="cert-repo" data-i18n="lblRepo"></label><select id="cert-repo" onchange="updateButtons()"></select>
+<div class="actions"><button class="btn secondary" id="btn-repo" onclick="loadFromRepository()" data-i18n="btnRepo"></button><button class="btn secondary" id="btn-example" onclick="loadFromRepository(0)" data-i18n="btnExample"></button></div>
 </div>
 <label for="cert-file" data-i18n="lblFile"></label>
 <div class="drop" id="drop" ondragover="dragOver(event,true)" ondragleave="dragOver(event,false)" ondrop="dropFile(event)">
@@ -1602,12 +1512,12 @@ chanTitle:'Vías de evidencia',chanHelp:'Elige una vía, completa su dato y ejec
 pinzaBadge:'PINZA · Motor privado (no incluido en el verificador público)',
 runChan:'EJECUTAR VÍA {c}',
 stepTitle:'Verificación manual de teorema',stepHelp:'Comprueba N con un paso de Pocklington, Multi-Pocklington o Lucas (T–B2) usando las mismas funciones del verificador.',
-btnStep:'VERIFICAR PASO',btnStepEx:'CARGAR EJEMPLO',
+btnStep:'VERIFICAR PASO',btnStepEx:'USAR NODO DEL CERTIFICADO',
 p2Title:'02 / Certificado JSON',
-p2Help:'Selecciona un archivo, arrástralo o pega el JSON. Al cargar se inspecciona y se verifica.',
-btnExample71:'EJEMPLO LOCAL (N = 71)',
+p2Help:'Desde dentro (repositorio) o desde fuera (archivo, arrastrar y soltar o pegar). Al cargar se inspecciona y se verifica.',
+lblRepo:'CERTIFICADOS DEL REPOSITORIO',btnRepo:'CARGAR DEL REPOSITORIO',btnExample:'EJEMPLO LOCAL',repoPick:'— elige un certificado —',repoEmpty:'Sin certificados en el repositorio',
 lblFile:'ARCHIVO LOCAL · .JSON',dropHint:'…o arrastra y suelta aquí un archivo .json',
-lblPaste:'PEGAR JSON',phPaste:'{"N": "71", "bits_N": 7, "arbol": [ … ]}',btnPaste:'USAR JSON PEGADO',
+lblPaste:'PEGAR JSON',phPaste:'{ … }',btnPaste:'USAR JSON PEGADO',
 btnVerifyCert:'VERIFICAR CERTIFICADO',btnViewChain:'VER CADENA TANA',
 p3Title:'03 / Dictamen matemático',
 chainTitle:'Cadena de certificación TANA',
@@ -1675,12 +1585,12 @@ chanTitle:'Evidence channels',chanHelp:'Pick a channel, fill in its value and ru
 pinzaBadge:'PINZA · Private engine (not included in public verifier)',
 runChan:'RUN {c} CHANNEL',
 stepTitle:'Manual theorem step',stepHelp:'Check N with a Pocklington, Multi-Pocklington or Lucas (T–B2) step using the verifier\'s own functions.',
-btnStep:'VERIFY STEP',btnStepEx:'LOAD EXAMPLE',
+btnStep:'VERIFY STEP',btnStepEx:'USE CERTIFICATE NODE',
 p2Title:'02 / JSON certificate',
-p2Help:'Select a file, drop it here or paste JSON. Loading inspects and verifies it.',
-btnExample71:'LOCAL EXAMPLE (N = 71)',
+p2Help:'From inside (repository) or from outside (file, drag and drop, or paste). Loading inspects and verifies it.',
+lblRepo:'REPOSITORY CERTIFICATES',btnRepo:'LOAD FROM REPOSITORY',btnExample:'LOCAL EXAMPLE',repoPick:'— choose a certificate —',repoEmpty:'No certificates in the repository',
 lblFile:'LOCAL FILE · .JSON',dropHint:'…or drag and drop a .json file here',
-lblPaste:'PASTE JSON',phPaste:'{"N": "71", "bits_N": 7, "arbol": [ … ]}',btnPaste:'USE PASTED JSON',
+lblPaste:'PASTE JSON',phPaste:'{ … }',btnPaste:'USE PASTED JSON',
 btnVerifyCert:'VERIFY CERTIFICATE',btnViewChain:'VIEW TANA CHAIN',
 p3Title:'03 / Mathematical verdict',
 chainTitle:'TANA certification chain',
@@ -1760,8 +1670,7 @@ const CHANNELS=['FACTOR','MODULO','TD','RESTO','TANA'];
 const FLOW=['FACTOR','MODULO','PINZA','TD','RESTO','TANA'];
 const STEPS=['pock','multi_pock','lucas'];
 const CHAN_FIELDS={FACTOR:[['f-factor','fFactor','7']],MODULO:[['f-modulos','fMod','3, 13']],TD:[['f-p','fP','11'],['f-d','fD','1']],RESTO:[['f-residuos','fRes','7, 11']],TANA:[]};
-const STEP_FIELDS={pock:[['s-p','sP','11',true],['s-u','sU','2',false],['s-a','sA','5',false]],multi_pock:[['s-factores','sFac','5:2, 7:2',true]],lucas:[['s-p','sP','7',true],['s-u','sU','2',false],['s-PP','sPP','3',true],['s-Q','sQ','1',false]]};
-const STEP_EXAMPLES={pock:{n:'23','s-p':'11','s-u':'','s-a':'5'},multi_pock:{n:'71','s-factores':'5:2, 7:2'},lucas:{n:'13','s-p':'7','s-u':'','s-PP':'3','s-Q':''}};
+const STEP_FIELDS={pock:[['s-p','sP','',true],['s-u','sU','',false],['s-a','sA','',false]],multi_pock:[['s-factores','sFac','',true]],lucas:[['s-p','sP','',true],['s-u','sU','',false],['s-PP','sPP','',true],['s-Q','sQ','',false]]};
 const S={chan:'FACTOR',step:'pock',vals:{},stepVals:{},boundN:null,contextRev:0,requestSeq:0,certLoad:0,ident:null,identReq:0,last:null,busy:{},certText:null,certName:null,certToken:0,inspect:null,verif:null,certBusy:false,certStart:0,nodeRes:{}};
 const NUMS={},EXP=new Set();
 function t(k){const v=dict[lang][k];return v===undefined?k:v;}
@@ -1810,7 +1719,7 @@ async function bridge(method,arg){
 }
 function showTab(v){for(const x of ['audit','chain','about']){$('view-'+x).classList.toggle('hidden',x!==v);$('tab-'+x).classList.toggle('active',x===v);}}
 /* ---------- static texts ---------- */
-function applyStatic(){document.documentElement.lang=lang;document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});document.querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh);});document.querySelectorAll('.emb').forEach(e=>{e.dataset.lang=lang;});$('emb-about').setAttribute('aria-label',t('embLabel'));for(const l of ['es','en'])$('lang-'+l).classList.toggle('active',l===lang);}
+function applyStatic(){renderRepo();document.documentElement.lang=lang;document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});document.querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh);});document.querySelectorAll('.emb').forEach(e=>{e.dataset.lang=lang;});$('emb-about').setAttribute('aria-label',t('embLabel'));for(const l of ['es','en'])$('lang-'+l).classList.toggle('active',l===lang);}
 function setLang(v){lang=v;applyStatic();renderAll();}
 function renderAll(){renderFlow();renderIdent();renderChanSeg();renderStepSeg();renderCertStatus();renderResult();renderChain();renderAbout();updateButtons();}
 function renderFlow(){const active=S.last&&S.last.kind==='canal'?S.last.canal:(S.last&&S.last.kind==='cert'?'TANA':null);$('flow').innerHTML=FLOW.map((c,i)=>{const off=c==='PINZA';const name=off?'PINZA':(dict[lang].chanNames[c]);return `<div class="ui3-nodo ${off?'off':''} ${active===c?'on':''}"><span class="rid">0${i+1} / ${off?'—':(lang==='es'?'VÍA':'CHANNEL')}</span><strong>${safe(name)}</strong><span>${safe(dict[lang].chanDescs[c])}</span></div>`;}).join('');}
@@ -1861,7 +1770,7 @@ function renderStepSeg(){$('step-seg').innerHTML=STEPS.map(s=>`<button class="${
 function selStep(s){if(S.step!==s){S.step=s;revise();}renderStepSeg();updateButtons();}
 function chanReady(){if(!nValid())return false;if(S.chan==='TANA')return !!(S.certText&&S.inspect);return CHAN_FIELDS[S.chan].every(f=>String(S.vals[f[0]]||'').trim()!=='');}
 function stepReady(){if(!nValid())return false;return STEP_FIELDS[S.step].every(f=>!f[3]||String(stepValues()[f[0]]||'').trim()!=='');}
-function updateButtons(){const set=(id,en)=>{const el=$(id);if(el)el.disabled=!en;};set('btn-manual',nValid()&&!S.busy.manual);set('btn-chan',chanReady()&&!S.busy.chan);set('btn-step',stepReady()&&!S.busy.step);set('btn-step-ex',true);set('btn-example',!S.certBusy);set('btn-paste',$('cert-paste').value.trim()!==''&&!S.certBusy);set('btn-cert',!!S.certText&&!!S.inspect&&!S.certBusy);set('btn-view-chain',!!S.inspect);
+function updateButtons(){const set=(id,en)=>{const el=$(id);if(el)el.disabled=!en;};set('btn-manual',nValid()&&!S.busy.manual);set('btn-chan',chanReady()&&!S.busy.chan);set('btn-step',stepReady()&&!S.busy.step);set('btn-step-ex',true);set('btn-example',!S.certBusy&&repoList().length>0);set('btn-repo',!S.certBusy&&$('cert-repo')?.value!=='');set('btn-paste',$('cert-paste').value.trim()!==''&&!S.certBusy);set('btn-cert',!!S.certText&&!!S.inspect&&!S.certBusy);set('btn-view-chain',!!S.inspect);
  const anyBusy=S.busy.manual||S.busy.chan||S.busy.step||S.certBusy;$('status-message').textContent=anyBusy?t('busy'):(S.last?t('done'):t('wait'));}
 function useCertN(){if(!S.inspect)return;setN(S.inspect.N_str);}
 function setN(s){$('n').value=s;onNInput();}
@@ -1869,7 +1778,7 @@ async function auditRequest(slot,method,payload,kind,canal){if(S.busy[slot])retu
 async function runManual(){if(nValid())await auditRequest('manual','verificar_numero_manual',cleanN($('n').value),'manual');}
 async function runChannel(){if(!chanReady())return;const p={n:cleanN($('n').value),channel:S.chan};if(S.chan==='FACTOR')p.factor=S.vals['f-factor'];if(S.chan==='MODULO')p.modulos=S.vals['f-modulos'];if(S.chan==='TD'){p.p=S.vals['f-p'];p.d=S.vals['f-d'];}if(S.chan==='RESTO')p.residuos=S.vals['f-residuos'];if(S.chan==='TANA')p.certificado=S.certText;await auditRequest('chan','auditar_numero',p,'canal',S.chan);}
 async function runStep(){if(!stepReady())return;const v=k=>String(stepValues()[k]||'').trim();const p={N:cleanN($('n').value),tipo:S.step};if(S.step==='pock'){p.p=v('s-p');p.u=v('s-u');p.a=v('s-a');}else if(S.step==='multi_pock'){p.factores=v('s-factores');}else{p.p=v('s-p');p.u=v('s-u');p.P=v('s-PP');p.Q=v('s-Q');}await auditRequest('step','verificar_paso_manual',p,'paso');}
-function stepExample(){const ex=STEP_EXAMPLES[S.step];setN(ex.n);S.stepVals[S.step]={};for(const [k,v] of Object.entries(ex))if(k!=='n')stepValues()[k]=v;revise();renderStepSeg();updateButtons();}
+function stepExample(){if(!S.inspect){toast(lang==='es'?'Carga un certificado del repositorio':'Load a repository certificate');return;}const k=aeNodes().findIndex(x=>x.tipo===S.step);if(k<0){toast(lang==='es'?'El certificado no contiene un nodo de este tipo':'The certificate has no node of this type');return;}aeSelect(k);aeTheorem();}
 function clearAll(){clearTimeout(identTimer);++S.identReq;$('n').value='';S.boundN=null;S.vals={};S.stepVals={};S.ident=null;revise();EXP.clear();renderAll();}
 
 /* ---------- Panel 03: results ---------- */
@@ -1915,7 +1824,9 @@ async function loadCertFile(ev){const f=ev.target.files&&ev.target.files[0];if(!
 function dragOver(ev,on){ev.preventDefault();$('drop').classList.toggle('over',on);}
 async function dropFile(ev){ev.preventDefault();$('drop').classList.remove('over');const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];if(f){const load=beginCertLoad();try{await acceptCert(await f.text(),f.name,load);}catch(e){certLoadError(load,e);}}}
 async function usePasted(){const raw=$('cert-paste').value;if(!raw.trim())return;await acceptCert(raw,lang==='es'?'JSON pegado':'Pasted JSON');}
-function loadExample(){return acceptCert(JSON.stringify({N:'71',bits_N:7,arbol:[{tipo:'pinza',n:'5'},{tipo:'pinza',n:'7'},{tipo:'multi_pock',n:'71',ancestros:[{q:'5',a:'2'},{q:'7',a:'2'}]}]}),'example_71.json');}
+function repoList(){return Array.isArray(window.EXPERIMENT_CERTIFICATES)?window.EXPERIMENT_CERTIFICATES:[];}
+function renderRepo(){const el=$('cert-repo');if(!el)return;const l=repoList();el.innerHTML=l.length?`<option value="">${safe(t('repoPick'))}</option>`+l.map((c,i)=>`<option value="${i}">${safe(c.file)}</option>`).join(''):`<option value="">${safe(t('repoEmpty'))}</option>`;}
+function loadFromRepository(i){const v=i===undefined?$('cert-repo').value:i;if(v===''||v==null)return;const c=repoList()[Number(v)];if(!c)return;if(i!==undefined)$('cert-repo').value=String(v);return acceptCert(c.raw,c.file);}
 /* ---------- Chain view ---------- */
 function renderChain(){const box=$('chain-box');const i=S.inspect;if(!i){box.innerHTML=`<p class="note">${safe(t('noCert'))}</p>`;return;}const v=S.verif;const md=i.metadatos||{};
  let h=certSummary(false);
@@ -1965,9 +1876,7 @@ function aeRoot(){useCertN();}
 function aeTD(){const m=S.inspect?.metadatos;if(m?.uis_p==null||m?.uis_d==null){toast(ae('UIS no disponible','UIS unavailable'));return;}setN(S.inspect.N_str);S.chan='TD';S.vals['f-p']=String(m.uis_p);S.vals['f-d']=String(m.uis_d);revise();renderChanSeg();updateButtons();}
 function aeCandidate(id){const x=aeCandidates()[Number($('ae-candidate')?.value)];if(!x)return;const old=S.vals[id]||'';setField(id,['f-modulos','f-residuos'].includes(id)&&old?old+', '+x[1]:x[1]);renderChanSeg();updateButtons();}
 function aeTheorem(){const n=aeNode(),p=n?.parametros||{};if(!n||!STEPS.includes(n.tipo)||n.n_str==null){toast(ae('No hay parámetros de teorema compatibles','No compatible theorem parameters'));return;}let v={};if(n.tipo==='multi_pock'){if(!Array.isArray(p.ancestros)||p.ancestros.some(x=>x.q==null||x.a==null))return;v['s-factores']=p.ancestros.map(x=>`${x.q}:${x.a}`).join(', ');}else{if(p.F==null)return;v={'s-p':String(p.F),'s-u':String(p.u??'')};if(n.tipo==='pock')v['s-a']=String(p.a??'');else{v['s-PP']=String(p.P??'');v['s-Q']=String(p.Q??'');}}setN(n.n_str);S.step=n.tipo;S.stepVals[S.step]=v;revise();renderStepSeg();updateButtons();showTab('audit');}
-const aeExamples={pock:[['23',{'s-p':'11','s-u':'2','s-a':'5'},'Identidad N−1 válida','Valid N−1 identity'],['23',{'s-p':'11','s-u':'3','s-a':'5'},'Cofactor incompatible','Incompatible cofactor']],multi_pock:[['71',{'s-factores':'5:2, 7:2'},'Dos ancestros','Two ancestors'],['73',{'s-factores':'5:2, 7:2'},'Ancestros candidatos','Candidate ancestors']],lucas:[['13',{'s-p':'7','s-u':'2','s-PP':'3','s-Q':'1'},'Identidad N+1','N+1 identity'],['13',{'s-p':'7','s-u':'3','s-PP':'3','s-Q':'1'},'Cofactor incompatible','Incompatible cofactor']],FACTOR:[['91',{'f-factor':'7'},'Divisor exacto','Exact divisor'],['91',{'f-factor':'5'},'Candidato','Candidate']],MODULO:[['143',{'f-modulos':'11'},'Congruencia exacta','Exact congruence'],['143',{'f-modulos':'7, 13'},'Varios módulos','Multiple moduli']],TD:[['23',{'f-p':'11','f-d':'1'},'Identidad N=2p+d','Identity N=2p+d'],['23',{'f-p':'11','f-d':'3'},'Identidad candidata','Candidate identity']],RESTO:[['77',{'f-residuos':'7, 11'},'Divisores candidatos','Candidate divisors'],['71',{'f-residuos':'7, 11'},'Contraste de candidatos','Candidate contrast']]};
-function aeExample(step,i){const k=step?S.step:S.chan,x=aeExamples[k]?.[i];if(!x)return;setN(x[0]);if(step)S.stepVals[k]={...x[1]};else Object.assign(S.vals,x[1]);revise();renderChanSeg();renderStepSeg();updateButtons();}
-function aeExamplePanel(step){const k=step?S.step:S.chan;return (aeExamples[k]||[]).map((x,i)=>`<button class="btn secondary mini" onclick="aeExample(${step},${i})">N=${safe(x[0])} · ${safe(ae(x[2],x[3]))}</button>`).join('');}
+function aeExamplePanel(step){return '';}
 const aeRC=renderChanSeg;renderChanSeg=function(){aeRC();$('chan-fields').insertAdjacentHTML('beforeend',`<div class="actions">${aeExamplePanel(false)}</div>${aePanel(false)}`);};
 const aeRS=renderStepSeg;renderStepSeg=function(){aeRS();$('step-fields').insertAdjacentHTML('afterbegin',`<p class="note">${safe(ae('Evalúa los parámetros del teorema mediante el auditor. Un rechazo de evidencia no implica composición.','Evaluate theorem parameters through the auditor. Rejected evidence does not imply compositeness.'))}</p>`);$('step-fields').insertAdjacentHTML('beforeend',`<div class="actions">${aeExamplePanel(true)}</div>${aePanel(true)}`);};
 const aeNC=nodeCard;nodeCard=function(nd,d,k,l){return aeNC(nd,d,k,l).replace(/<\/div>$/,`<div class="actions"><button class="btn secondary mini" onclick="verifyNode(${k},true)" ${S.nodeRes[k]?.busy?'disabled':''}>${safe(ae('Verificar dependencias','Verify dependencies'))}</button>${STEPS.includes(nd.tipo)?`<button class="btn secondary mini" onclick="aeSelect(${k});aeTheorem()">${safe(ae('Acoplar teorema','Couple theorem'))}</button>`:''}</div></div>`);};
