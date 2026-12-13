@@ -6,6 +6,16 @@
 #include "mathematics.hpp"
 #include <array>
 #include <bit>
+#include <optional>
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+#ifdef EXPERIMENT_CORE_PINZA
+extern "C" std::uint64_t core_pinza_segmento(std::uint64_t,std::uint64_t,std::uint64_t,std::uint64_t);
+#endif
 #include <chrono>
 #include <sstream>
 namespace experiment::auditor::arithmetic {
@@ -206,6 +216,75 @@ std::pair<Z,Z> lucas_uv(const Z& p,const Z& q,const Z& k,const Z& n){
     }
     return {u,v};
 }
+// A cursor is created here only. JSON can never assert prior divisor coverage.
+struct PinzaCursor {
+    Z n, root, next;
+    uint64_t observed=0, elapsed=0;
+    explicit PinzaCursor(const Z& value,Z first):n(value),root(isqrt(value)),next(first){}
+};
+struct Paused { Z n,next,root; };
+static thread_local std::optional<PinzaCursor> saved_pinza;
+[[maybe_unused]] static uint64_t host_interval(){
+#ifdef _WIN32
+    DWORD increment=0, adjustment=0;
+    BOOL disabled=0;
+    if(!GetSystemTimeAdjustment(&adjustment,&increment,&disabled))return 0;
+    return uint64_t(increment)*100;
+#elif defined(_SC_CLK_TCK)
+    long hz=sysconf(_SC_CLK_TCK);
+    return hz>0?1000000000ULL/uint64_t(hz):0;
+#else
+    return 0;
+#endif
+}
+static uint64_t grant(const PinzaCursor& s){
+#ifdef EXPERIMENT_CORE_PINZA
+    const Z remaining=floor_div(s.root-s.next,2)+1;
+    uint64_t pending=UINT64_MAX;
+    if(remaining<Z(UINT64_MAX)){
+        pending=0;
+        mpz_export(&pending,nullptr,1,sizeof pending,0,0,remaining.native().get_mpz_t());
+    }
+    return core_pinza_segmento(pending,s.observed,s.elapsed,host_interval());
+#else
+    (void)s;
+    return 0; // Standalone arithmetic tests link without the administrator.
+#endif
+}
+// The physical counter is bounded. The mathematical cursor is not.
+static Z run_slice(PinzaCursor& s,uint64_t count){
+    auto begin=Clock::now();
+    mpz_class k=s.next.native();
+    auto candidate=k.get_mpz_t();
+    for(uint64_t i=0;i<count;++i){
+        if(mpz_cmp(candidate,s.root.native().get_mpz_t())>0)throw std::logic_error("Segmento fuera de dominio");
+        if(mpz_divisible_p(s.n.native().get_mpz_t(),candidate))return Z(k);
+        mpz_add_ui(candidate,candidate,2);
+    }
+    s.next=Z(std::move(k));
+    s.observed=count;
+    s.elapsed=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-begin).count();
+    return 0;
+}
+static Z pinza_exacta(const Z& n,const Z& root){
+    if(n!=2&&n%2==0)return 2;
+    PinzaCursor s(n,3);
+    if(saved_pinza&&saved_pinza->n==n){
+        s.next=saved_pinza->next;
+        saved_pinza.reset();
+    }
+    while(s.next<=root){
+        auto count=grant(s);
+        if(!count){
+            saved_pinza=s;
+            throw Paused{n,s.next,root};
+        }
+        Z d=run_slice(s,count);
+        if(d!=0)return d;
+    }
+    return 0;
+}
+
 Json verificar_numero_manual(const Json& input){
     Timer timer;
     Z n=entero_estricto(input);
@@ -227,13 +306,23 @@ Json verificar_numero_manual(const Json& input){
     auto f=FDP(n);
     checks.push_back(check("FDP-B1","d ∈ {3,2,7,5}, d < N ⇒ d ∤ N",f.list()[1].null()));
     if(!f.list()[1].null())return composite(entero_estricto(f.list()[1]),"FDP");
-    auto root=isqrt(n),limit=std::min(root,Z(100000));
-    for(Z k=11;k<=limit;k=k+2)if(m::proper_divisor(n,k)){
-        checks.push_back(check("TD","N mod "+dec(k)+" ≠ 0",false));
-        return composite(k,"DIVISION_EXACTA");
+    // The manual route samples and uses the first measured allotment, then
+    // continues with its existing witness policy. TEO-5 requires full coverage.
+    PinzaCursor trial(n,11);
+    while(trial.next<=trial.root){
+        bool measured=trial.observed!=0;
+        auto count=grant(trial);
+        if(!count)break;
+        Z d=run_slice(trial,count);
+        if(d!=0){
+            checks.push_back(check("TD","N mod "+dec(d)+" ≠ 0",false));
+            return composite(d,"DIVISION_EXACTA");
+        }
+        if(measured)break;
     }
+    Z limit=std::min(trial.root,trial.next-1);
     checks.push_back(check("TD","∀ d ∈ [2,"+dec(limit)+"], d ∤ N",true));
-    if(limit==root)return finish("PRIMO_DETERMINISTA","DIVISION_EXACTA","División completa","Complete trial division");
+    if(trial.next>trial.root)return finish("PRIMO_DETERMINISTA","DIVISION_EXACTA","División completa","Complete trial division");
     bool small=bits(n)<=64;
     const std::vector<int> bases=small?std::vector<int>{2,325,9375,28178,450775,9780504,1795265022}
                                     :std::vector<int>{2,3,5,7,11,13,17,19,23,29,31,37};
@@ -260,15 +349,11 @@ static Evaluation evaluate(const Z& n,const Json& node){
     Evaluation e;
     auto type=node["tipo"].str();
     if(type=="pinza"){
-        if(!e.test("PZ-1","n ≥ 2",n>=2)||!e.test("PZ-2","bits(n) ≤ 48",bits(n)<=48))return e;
-        Z d=0;
-        e.params["raiz_entera"]=dec(isqrt(n));
-        if(n!=2&&n%2==0)d=2;
-        else{
-            auto root=isqrt(n).native().get_ui();
-            for(unsigned long k=3;k<=root;k+=2)if(mpz_divisible_ui_p(n.native().get_mpz_t(),k)){d=k;break;}
-        }
-        
+        if(!e.test("PZ-1","n ≥ 2",n>=2))return e;
+        Z root=isqrt(n);
+        e.params["raiz_entera"]=dec(root);
+        Z d=pinza_exacta(n,root);
+        if(d!=0)e.params["divisor"]=dec(d);
         e.test("PZ-3",d==0?"∀ d ∈ [2,⌊√n⌋], d ∤ n":dec(d)+" ∤ n",d==0);
         return e;
     }
@@ -631,6 +716,11 @@ static Json route(const string& method,const string& input){
 }
 string ejecutar(const string& method,const string& input){
     try{return route(method,input).dump();}
+    catch(const Paused& p){
+        return Json(Object{{"estado","OPERACION_SUSPENDIDA"},{"operacion","pinza"},
+            {"n_str",dec(p.n)},{"siguiente_impar",dec(p.next)},{"raiz_entera",dec(p.root)},
+            {"motivo","CORE sin capacidad de tramo o no enlazado"}}).dump();
+    }
     catch(const std::invalid_argument& e){
         return Json(Object{{"estado","ENTRADA_INVALIDA"},{"error",e.what()}}).dump();
     }catch(const std::exception& e){

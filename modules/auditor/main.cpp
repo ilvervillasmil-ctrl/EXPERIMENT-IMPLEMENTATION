@@ -14,6 +14,7 @@ int main(int argc,char** argv){
     auto result=experiment::auditor::ejecutar(argc==2?"verificar_json":argv[2],request);
     std::cout<<result<<'\n';
     auto j=experiment::auditor::wire::Reader(result).parse();
+    if(j["estado"].str()=="OPERACION_SUSPENDIDA")return 3;
     if(j["estado"].str()=="ERROR_EJECUCION"||j["estado"].str()=="ENTRADA_INVALIDA")return 2;
     return !j["primo_certificado"].null()&&!j["primo_certificado"].yes();
 }
