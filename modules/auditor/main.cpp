@@ -3,6 +3,19 @@
 #include <iostream>
 #include <iterator>
 int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--bridge"){
+        using namespace experiment::auditor;
+        std::string line;
+        while(std::getline(std::cin,line)){
+            try{
+                auto req=wire::Reader(line).parse();
+                std::cout<<ejecutar(req["method"].str(),req["input"].str())<<std::endl;
+            }catch(const std::exception&){
+                std::cout<<R"({"estado":"ERROR_EJECUCION"})"<<std::endl;
+            }
+        }
+        return 0;
+    }
     if(argc!=2&&argc!=3){
         std::cerr<<"auditor certificado.json | auditor --metodo nombre < entrada.json\n";return 2;
     }

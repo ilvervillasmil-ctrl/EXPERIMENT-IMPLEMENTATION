@@ -295,7 +295,7 @@ Json verificar_numero_manual(const Json& input){
         r["checks"]=std::move(checks);r["tiempo_ms"]=timer.ms();return r;
     };
     auto composite=[&](const Z& d,string method){
-        r["divisor"]=dec(d);r["cociente"]=dec(m::exact_quotient(n,d));
+        r["bits_cociente"]=bits(m::exact_quotient(n,d));r["divisor"]=dec(d);r["cociente"]=dec(m::exact_quotient(n,d));
         return finish("COMPUESTO_VERIFICADO",method,"Divisor propio "+dec(d),"Proper divisor "+dec(d));
     };
     if(n<=3){
@@ -704,8 +704,34 @@ static Json route(const string& method,const string& input){
     if(method=="FDP")return FDP(entero_estricto(x));
     if(method=="verificar_numero_manual")return verificar_numero_manual(x);
     if(method=="verificar_paso_manual")return verificar_paso_manual(x);
-    if(method=="auditar"||method=="auditar_numero")return auditar(x).json();
-    if(method=="inspeccionar_json"||method=="inspeccionar_certificado")return inspeccionar_certificado(x,&input);
+    if(method=="auditar")return auditar(x).json();
+    if(method=="auditar_numero"){
+        const auto channel=x["channel"].str();
+        const std::map<string,string> routes{{"FACTOR","factor"},{"MODULO","modulo"},{"RESTO","remainder"},{"TD","td"},{"TANA","tana"}};
+        if(!routes.contains(channel))throw std::invalid_argument("Canal desconocido");
+        Object request{{"n",x["n"]}};
+        if(channel=="TD"){request["p"]=x["p"];request["d"]=x["d"];}
+        else{
+            string key=channel=="FACTOR"?"factor":channel=="RESTO"?"residuos":channel=="MODULO"?"modulos":"certificado";
+            request[key]=x[key];
+        }
+        auto result=auditar(request);
+        auto reply=identidad_entero(result.n);
+        reply["estado"]=result.json()["estado"];
+        reply["mensaje"]=result.justificacion;
+        for(auto& e:result.evidencias)if(e.via==routes.at(channel)){
+
+            if(channel!="TANA")reply["detalles_es"]=reply["detalles_en"]=Array{e.afirmacion};
+        }
+
+        return reply;
+    }
+    if(method=="inspeccionar_json"||method=="inspeccionar_certificado"){
+        try{return inspeccionar_certificado(x,&input);}
+        catch(const std::invalid_argument& e){
+            return Object{{"estado","CERTIFICADO_INVALIDO"},{"justificacion",e.what()}};
+        }
+    }
     if(method=="verificar_json"||method=="verificar_certificado_tana")return verificar_certificado_tana(x,nullptr,&input);
     if(method=="verificar_nodo"||method=="verificar_nodo_certificado"){
         Json c=x["contenido"];
