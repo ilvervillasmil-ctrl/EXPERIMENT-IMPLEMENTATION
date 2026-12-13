@@ -1543,10 +1543,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 <div class="panel" id="panel-02">
 <h2 data-i18n="p2Title"></h2>
 <p class="note" data-i18n="p2Help"></p>
-<label for="repo-certs" data-i18n="lblRepo"></label>
-<select id="repo-certs" onchange="updateButtons()" style="width:100%"><option value="" data-i18n="optChoose"></option></select>
 <div class="actions">
-<button class="btn secondary" id="btn-repo" onclick="loadRepoCert()" data-i18n="btnRepo"></button>
 <button class="btn secondary" id="btn-example" onclick="loadExample()" data-i18n="btnExample71"></button>
 </div>
 <label for="cert-file" data-i18n="lblFile"></label>
@@ -1607,9 +1604,8 @@ runChan:'EJECUTAR VÍA {c}',
 stepTitle:'Verificación manual de teorema',stepHelp:'Comprueba N con un paso de Pocklington, Multi-Pocklington o Lucas (T–B2) usando las mismas funciones del verificador.',
 btnStep:'VERIFICAR PASO',btnStepEx:'CARGAR EJEMPLO',
 p2Title:'02 / Certificado JSON',
-p2Help:'Desde dentro (repositorio) o desde fuera (archivo, arrastrar y soltar o pegar). Al cargar se inspecciona y se verifica.',
-lblRepo:'CERTIFICADOS DEL REPOSITORIO',optChoose:'— elige un certificado —',
-btnRepo:'CARGAR DEL REPOSITORIO',btnExample71:'EJEMPLO LOCAL (N = 71)',
+p2Help:'Selecciona un archivo, arrástralo o pega el JSON. Al cargar se inspecciona y se verifica.',
+btnExample71:'EJEMPLO LOCAL (N = 71)',
 lblFile:'ARCHIVO LOCAL · .JSON',dropHint:'…o arrastra y suelta aquí un archivo .json',
 lblPaste:'PEGAR JSON',phPaste:'{"N": "71", "bits_N": 7, "arbol": [ … ]}',btnPaste:'USAR JSON PEGADO',
 btnVerifyCert:'VERIFICAR CERTIFICADO',btnViewChain:'VER CADENA TANA',
@@ -1638,13 +1634,13 @@ checks:'Comprobaciones',formula:'Fórmula',detail:'Detalle',
 params:'Parámetros',theorem:'Teorema',rule:'Regla',
 method:'Método',divisor:'Divisor exacto',quotient:'Cociente',witness:'Testigo de composición',premises:'Premisas (ancestros)',
 chanResult:'Vía',certFor:'Certificado',
-loadCertFirst:'Carga primero un certificado en el panel 02 (repositorio, archivo, pegado o ejemplo).',
+loadCertFirst:'Carga primero un certificado en el panel 02 (archivo, pegado o ejemplo).',
 tanaCertReady:'Se verificará N contra el certificado cargado: {name} ({bits} bits).',
 useCertN:'USAR EL N DEL CERTIFICADO',
 fFactor:'FACTOR (divisor candidato)',fMod:'MÓDULOS (separados por coma)',fP:'p (N = 2p + d)',fD:'d (N = 2p + d)',fRes:'RESTOS / DIVISORES (separados por coma)',
 sP:'p (ancestro primo)',sU:'u (opcional: se calcula)',sA:'a (base; por defecto 2)',sFac:'FACTORES q:a (separados por coma)',sPP:'P (parámetro de Lucas)',sQ:'Q (por defecto 1)',
 loaded:'Cargado',inspecting:'Inspeccionando…',elapsed:'transcurrido',
-errBridge:'Puente C++ no disponible. Inicia ./run_web',
+errBridge:'Puente C++ no disponible.',
 errJson:'El texto no es un JSON válido',
 chanNames:{FACTOR:'FACTOR',MODULO:'MÓDULO',TD:'TD',RESTO:'RESTO',TANA:'TANA'},
 chanDescs:{FACTOR:'Comprueba un divisor no trivial exacto de N',MODULO:'Comprueba N ≡ 0 (mod m) para los módulos dados',PINZA:'Motor privado OM337: no incluido en el verificador público',TD:'Comprueba la identidad exacta N = 2p + d',RESTO:'Comprueba divisibilidad por los restos/divisores dados',TANA:'Verifica que el certificado cargado prueba ESTE N'},
@@ -1681,9 +1677,8 @@ runChan:'RUN {c} CHANNEL',
 stepTitle:'Manual theorem step',stepHelp:'Check N with a Pocklington, Multi-Pocklington or Lucas (T–B2) step using the verifier\'s own functions.',
 btnStep:'VERIFY STEP',btnStepEx:'LOAD EXAMPLE',
 p2Title:'02 / JSON certificate',
-p2Help:'From inside (repository) or outside (file, drag and drop, or paste). Loading inspects and verifies it.',
-lblRepo:'REPOSITORY CERTIFICATES',optChoose:'— choose a certificate —',
-btnRepo:'LOAD FROM REPOSITORY',btnExample71:'LOCAL EXAMPLE (N = 71)',
+p2Help:'Select a file, drop it here or paste JSON. Loading inspects and verifies it.',
+btnExample71:'LOCAL EXAMPLE (N = 71)',
 lblFile:'LOCAL FILE · .JSON',dropHint:'…or drag and drop a .json file here',
 lblPaste:'PASTE JSON',phPaste:'{"N": "71", "bits_N": 7, "arbol": [ … ]}',btnPaste:'USE PASTED JSON',
 btnVerifyCert:'VERIFY CERTIFICATE',btnViewChain:'VIEW TANA CHAIN',
@@ -1712,13 +1707,13 @@ checks:'Checks',formula:'Formula',detail:'Detail',
 params:'Parameters',theorem:'Theorem',rule:'Rule',
 method:'Method',divisor:'Exact divisor',quotient:'Quotient',witness:'Compositeness witness',premises:'Premises (ancestors)',
 chanResult:'Channel',certFor:'Certificate',
-loadCertFirst:'First load a certificate in panel 02 (repository, file, paste or example).',
+loadCertFirst:'First load a certificate in panel 02 (file, paste or example).',
 tanaCertReady:'N will be checked against the loaded certificate: {name} ({bits} bits).',
 useCertN:'USE THE CERTIFICATE\'S N',
 fFactor:'FACTOR (candidate divisor)',fMod:'MODULI (comma-separated)',fP:'p (N = 2p + d)',fD:'d (N = 2p + d)',fRes:'REMAINDERS / DIVISORS (comma-separated)',
 sP:'p (prime ancestor)',sU:'u (optional: computed)',sA:'a (base; default 2)',sFac:'FACTORS q:a (comma-separated)',sPP:'P (Lucas parameter)',sQ:'Q (default 1)',
 loaded:'Loaded',inspecting:'Inspecting…',elapsed:'elapsed',
-errBridge:'C++ bridge unavailable. Start ./run_web',
+errBridge:'C++ bridge unavailable.',
 errJson:'The text is not valid JSON',
 chanNames:{FACTOR:'FACTOR',MODULO:'MODULO',TD:'TD',RESTO:'REMAINDER',TANA:'TANA'},
 chanDescs:{FACTOR:'Checks an exact nontrivial divisor of N',MODULO:'Checks N ≡ 0 (mod m) for the given moduli',PINZA:'Private OM337 engine: not included in the public verifier',TD:'Checks the exact identity N = 2p + d',RESTO:'Checks divisibility by the given remainders/divisors',TANA:'Verifies that the loaded certificate proves THIS N'},
@@ -1767,7 +1762,7 @@ const STEPS=['pock','multi_pock','lucas'];
 const CHAN_FIELDS={FACTOR:[['f-factor','fFactor','7']],MODULO:[['f-modulos','fMod','3, 13']],TD:[['f-p','fP','11'],['f-d','fD','1']],RESTO:[['f-residuos','fRes','7, 11']],TANA:[]};
 const STEP_FIELDS={pock:[['s-p','sP','11',true],['s-u','sU','2',false],['s-a','sA','5',false]],multi_pock:[['s-factores','sFac','5:2, 7:2',true]],lucas:[['s-p','sP','7',true],['s-u','sU','2',false],['s-PP','sPP','3',true],['s-Q','sQ','1',false]]};
 const STEP_EXAMPLES={pock:{n:'23','s-p':'11','s-u':'','s-a':'5'},multi_pock:{n:'71','s-factores':'5:2, 7:2'},lucas:{n:'13','s-p':'7','s-u':'','s-PP':'3','s-Q':''}};
-const S={chan:'FACTOR',step:'pock',vals:{},stepVals:{},boundN:null,contextRev:0,requestSeq:0,certLoad:0,ident:null,identReq:0,last:null,busy:{},certText:null,certName:null,certToken:0,inspect:null,verif:null,certBusy:false,certStart:0,nodeRes:{},repoList:[]};
+const S={chan:'FACTOR',step:'pock',vals:{},stepVals:{},boundN:null,contextRev:0,requestSeq:0,certLoad:0,ident:null,identReq:0,last:null,busy:{},certText:null,certName:null,certToken:0,inspect:null,verif:null,certBusy:false,certStart:0,nodeRes:{}};
 const NUMS={},EXP=new Set();
 function t(k){const v=dict[lang][k];return v===undefined?k:v;}
 function fmt(k,o){let s=t(k);for(const [a,b] of Object.entries(o||{}))s=s.split('{'+a+'}').join(b);return s;}
@@ -1866,7 +1861,7 @@ function renderStepSeg(){$('step-seg').innerHTML=STEPS.map(s=>`<button class="${
 function selStep(s){if(S.step!==s){S.step=s;revise();}renderStepSeg();updateButtons();}
 function chanReady(){if(!nValid())return false;if(S.chan==='TANA')return !!(S.certText&&S.inspect);return CHAN_FIELDS[S.chan].every(f=>String(S.vals[f[0]]||'').trim()!=='');}
 function stepReady(){if(!nValid())return false;return STEP_FIELDS[S.step].every(f=>!f[3]||String(stepValues()[f[0]]||'').trim()!=='');}
-function updateButtons(){const set=(id,en)=>{const el=$(id);if(el)el.disabled=!en;};set('btn-manual',nValid()&&!S.busy.manual);set('btn-chan',chanReady()&&!S.busy.chan);set('btn-step',stepReady()&&!S.busy.step);set('btn-step-ex',true);set('btn-repo',!!$('repo-certs').value&&!S.certBusy);set('btn-example',!S.certBusy);set('btn-paste',$('cert-paste').value.trim()!==''&&!S.certBusy);set('btn-cert',!!S.certText&&!!S.inspect&&!S.certBusy);set('btn-view-chain',!!S.inspect);
+function updateButtons(){const set=(id,en)=>{const el=$(id);if(el)el.disabled=!en;};set('btn-manual',nValid()&&!S.busy.manual);set('btn-chan',chanReady()&&!S.busy.chan);set('btn-step',stepReady()&&!S.busy.step);set('btn-step-ex',true);set('btn-example',!S.certBusy);set('btn-paste',$('cert-paste').value.trim()!==''&&!S.certBusy);set('btn-cert',!!S.certText&&!!S.inspect&&!S.certBusy);set('btn-view-chain',!!S.inspect);
  const anyBusy=S.busy.manual||S.busy.chan||S.busy.step||S.certBusy;$('status-message').textContent=anyBusy?t('busy'):(S.last?t('done'):t('wait'));}
 function useCertN(){if(!S.inspect)return;setN(S.inspect.N_str);}
 function setN(s){$('n').value=s;onNInput();}
@@ -1915,14 +1910,12 @@ function beginCertLoad(){const load=++S.certLoad;++S.certToken;S.certBusy=false;
 function certLoadError(load,e){if(load!==S.certLoad)return;S.last={kind:'error',msg:String(e.message||e)};renderAll();}
 async function acceptCert(raw,name,load=beginCertLoad()){if(load!==S.certLoad)return;const tok=S.certToken;S.certText=raw;S.certName=name;EXP.forEach(k=>{if(k.startsWith('cert-')||k.startsWith('nd'))EXP.delete(k);});renderCertStatus();updateButtons();try{const r=await bridge('inspeccionar_json',raw);if(tok!==S.certToken)return;if(r.estado==='CERTIFICADO_INVALIDO'||r.estado==='ENTRADA_INVALIDA'){S.verif=r;S.certText=null;S.last={kind:'error',estado:r.estado,msg:L(r,'justificacion')||L(r,'error')};renderAll();return;}S.inspect=r;}catch(e){if(tok!==S.certToken)return;S.certText=null;certLoadError(load,e);return;}renderAll();await runCert();}
 async function runCert(){if(!S.certText||!S.inspect||S.certBusy)return;const tok=S.certToken,raw=S.certText;S.certBusy=true;S.verif=null;S.certStart=Date.now();renderAll();const timer=setInterval(()=>{if(tok!==S.certToken)return;const el=$('result-box').querySelector('#cert-timer');if(el)el.textContent=`${((Date.now()-S.certStart)/1000).toFixed(1)} ${t('seconds')} ${t('elapsed')}`;},250);try{const r=await bridge('verificar_json',raw);if(tok===S.certToken)S.verif=r;}catch(e){if(tok===S.certToken)S.verif={estado:'ERROR',veredicto_matematico:'ERROR',justificacion:String(e.message||e),justificacion_en:String(e.message||e)};}finally{clearInterval(timer);if(tok===S.certToken){S.certBusy=false;renderAll();}}}
-async function loadRepoCert(){const name=$('repo-certs').value;if(!name)return;const load=beginCertLoad();try{const r=await bridge('cargar_certificado',name);if(load!==S.certLoad)return;if(!r||typeof r.contenido!=='string')throw Error(L(r,'error'));await acceptCert(r.contenido,r.nombre,load);}catch(e){certLoadError(load,e);}}
 async function loadCertFile(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;const load=beginCertLoad();try{await acceptCert(await f.text(),f.name,load);}catch(e){certLoadError(load,e);}}
 
 function dragOver(ev,on){ev.preventDefault();$('drop').classList.toggle('over',on);}
 async function dropFile(ev){ev.preventDefault();$('drop').classList.remove('over');const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];if(f){const load=beginCertLoad();try{await acceptCert(await f.text(),f.name,load);}catch(e){certLoadError(load,e);}}}
 async function usePasted(){const raw=$('cert-paste').value;if(!raw.trim())return;await acceptCert(raw,lang==='es'?'JSON pegado':'Pasted JSON');}
 function loadExample(){return acceptCert(JSON.stringify({N:'71',bits_N:7,arbol:[{tipo:'pinza',n:'5'},{tipo:'pinza',n:'7'},{tipo:'multi_pock',n:'71',ancestros:[{q:'5',a:'2'},{q:'7',a:'2'}]}]}),'example_71.json');}
-async function initRepo(){if(initRepo.busy||initRepo.done)return;initRepo.busy=true;try{const r=await bridge('listar_certificados');initRepo.done=true;S.repoList=r.certificados||[];const sel=$('repo-certs');for(const name of S.repoList){const o=document.createElement('option');o.value=name;o.textContent=name;sel.appendChild(o);}updateButtons();}catch(e){$('cert-status').textContent=String(e.message||e);}finally{initRepo.busy=false;}}
 /* ---------- Chain view ---------- */
 function renderChain(){const box=$('chain-box');const i=S.inspect;if(!i){box.innerHTML=`<p class="note">${safe(t('noCert'))}</p>`;return;}const v=S.verif;const md=i.metadatos||{};
  let h=certSummary(false);
@@ -1983,7 +1976,7 @@ const aeBL=beginCertLoad;beginCertLoad=function(){AOE.node='';return aeBL();};
 const aeRR=renderResult;renderResult=function(){aeRR();const r=S.last?.r;if(r?.divisor!=null&&r.N_str!=null)$('result-box').insertAdjacentHTML('beforeend',`<button class="btn secondary mini" onclick="aeDivisor()">${safe(ae('Usar divisor en FACTOR','Use divisor in FACTOR'))}</button>`);};
 function aeDivisor(){const r=S.last?.r;if(r?.divisor==null||r.N_str==null)return;const n=r.N_str,d=String(r.divisor);setN(n);S.chan='FACTOR';S.vals['f-factor']=d;revise();renderChanSeg();updateButtons();}
 
-initEmblems();applyStatic();renderAll();initRepo();
+initEmblems();applyStatic();renderAll();
 </script>
 </body>
 </html>
