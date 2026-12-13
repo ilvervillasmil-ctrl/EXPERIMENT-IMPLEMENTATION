@@ -403,315 +403,43 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 }
 </style>
 <script>
-/* =====================================================================
- * PUENTE GITHUB PAGES (bloque agregado, el resto de este archivo es la
- * interfaz original sin cambios).
- * Reemplaza window.pywebview.api: ejecuta TUS archivos Python originales
- * (modules/auditor/auditor_descarte.py y modules/interfaz/interfaz_3_AUDITOR.py)
- * dentro del navegador con Pyodide, en un Web Worker. Sin servidor.
- * ===================================================================== */
+/* Transport only: original UI contract, native auditor via WebAssembly. */
 (function () {
   'use strict';
-  var PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
-  var BASE = new URL('.', location.href).href;
-  var FILES = ['modules/auditor/auditor_descarte.py', 'modules/interfaz/interfaz_3_AUDITOR.py'];
-  var CERTS = [
-    "OM337_prime_1000bits_023fada8861be329.json",
-    "OM337_prime_1000bits_04e76395a1d72a6f.json",
-    "OM337_prime_1000bits_09e08a4f93090d44.json",
-    "OM337_prime_1000bits_0ac6365d0c1f578a.json",
-    "OM337_prime_1000bits_0b8378ea82c7a79c.json",
-    "OM337_prime_1000bits_0bbe4ea88e501b49.json",
-    "OM337_prime_1000bits_0c8731569ae49e24.json",
-    "OM337_prime_1000bits_0e4de1e7e89348d8.json",
-    "OM337_prime_1000bits_0e7ff84b3fc3d6a1.json",
-    "OM337_prime_1000bits_0fe2a78d152f120b.json",
-    "OM337_prime_1000bits_11b588203778ef81.json",
-    "OM337_prime_1000bits_1a1fb00c42fd258f.json",
-    "OM337_prime_1000bits_1a833d93cd49816c.json",
-    "OM337_prime_1000bits_1a8bf2b6f1f9f4a9.json",
-    "OM337_prime_1000bits_1ae6c8676fdcf9da.json",
-    "OM337_prime_1000bits_1c817d3def38aef8.json",
-    "OM337_prime_1000bits_1fad4fceec21b550.json",
-    "OM337_prime_1000bits_211b50e42e2a3ec3.json",
-    "OM337_prime_1000bits_234e406c5862bba4.json",
-    "OM337_prime_1000bits_2678f52ece973079.json",
-    "OM337_prime_1000bits_280e3f3aeb88ca1a.json",
-    "OM337_prime_1000bits_286144138e675ccd.json",
-    "OM337_prime_1000bits_297cb94f6c70f874.json",
-    "OM337_prime_1000bits_2a94b2f8fac9f80a.json",
-    "OM337_prime_1000bits_2db1e27412fced82.json",
-    "OM337_prime_1000bits_2dfff8b35eb4e60a.json",
-    "OM337_prime_1000bits_2fd698c7c5234cd1.json",
-    "OM337_prime_1000bits_310fee92b7391f8f.json",
-    "OM337_prime_1000bits_317771821e8308b3.json",
-    "OM337_prime_1000bits_3241862f76b74074.json",
-    "OM337_prime_1000bits_35ab2048f490032c.json",
-    "OM337_prime_1000bits_3cb24d65584496d3.json",
-    "OM337_prime_1000bits_3cd0853c08f39b94.json",
-    "OM337_prime_1000bits_3d1c8ae60c02c747.json",
-    "OM337_prime_1000bits_40a4a75f3c3b6d57.json",
-    "OM337_prime_1000bits_4f97ba114742c019.json",
-    "OM337_prime_1000bits_4fd512c1257ee57c.json",
-    "OM337_prime_1000bits_50050bb5568371f5.json",
-    "OM337_prime_1000bits_5083a302ee603682.json",
-    "OM337_prime_1000bits_51dc2ce8a760512b.json",
-    "OM337_prime_1000bits_55725b9e8c80c741.json",
-    "OM337_prime_1000bits_55fd8d5a676c7219.json",
-    "OM337_prime_1000bits_57cffebb97387678.json",
-    "OM337_prime_1000bits_5b9d64fd7d28359e.json",
-    "OM337_prime_1000bits_5e3a6bfa6e3ee3dd.json",
-    "OM337_prime_1000bits_5f1bd013b78767ac.json",
-    "OM337_prime_1000bits_5f22eedf1508eea6.json",
-    "OM337_prime_1000bits_61410c754c8603d3.json",
-    "OM337_prime_1000bits_6725752b3245b2b9.json",
-    "OM337_prime_1000bits_6746e896711a63c7.json",
-    "OM337_prime_1000bits_6ba025f972e521df.json",
-    "OM337_prime_1000bits_6c37cead182b6c3f.json",
-    "OM337_prime_1000bits_6cae11b75d366740.json",
-    "OM337_prime_1000bits_70d11605f12230c9.json",
-    "OM337_prime_1000bits_73729f982151dbb0.json",
-    "OM337_prime_1000bits_738ba43899884f3f.json",
-    "OM337_prime_1000bits_7afcfb34e5b4c31b.json",
-    "OM337_prime_1000bits_7b5536d41ecc33c3.json",
-    "OM337_prime_1000bits_7e1fa18f7611758a.json",
-    "OM337_prime_1000bits_81a2f1fac535ebc8.json",
-    "OM337_prime_1000bits_81ae2169a7386df9.json",
-    "OM337_prime_1000bits_85687fc2b0817f31.json",
-    "OM337_prime_1000bits_85903afebb9db15b.json",
-    "OM337_prime_1000bits_86bc7d5e91f45226.json",
-    "OM337_prime_1000bits_87e84e0fd029a71c.json",
-    "OM337_prime_1000bits_89c68f7aebfb7954.json",
-    "OM337_prime_1000bits_8a63e67754ec1b47.json",
-    "OM337_prime_1000bits_90262175bfa40447.json",
-    "OM337_prime_1000bits_90804111c94c232c.json",
-    "OM337_prime_1000bits_9347431743149646.json",
-    "OM337_prime_1000bits_9a73981fe2506f01.json",
-    "OM337_prime_1000bits_a2f05fed5cf5eec8.json",
-    "OM337_prime_1000bits_a626f9d5c8f782b4.json",
-    "OM337_prime_1000bits_a6e5333f093c9ee6.json",
-    "OM337_prime_1000bits_aac0e2578e7a3349.json",
-    "OM337_prime_1000bits_ad0c12bdd9cb9953.json",
-    "OM337_prime_1000bits_adcd4e2e77fcf1e7.json",
-    "OM337_prime_1000bits_ae596d8295330594.json",
-    "OM337_prime_1000bits_af686d72936a343e.json",
-    "OM337_prime_1000bits_b07032b91a5e50dc.json",
-    "OM337_prime_1000bits_b89178b0fa5ca7b7.json",
-    "OM337_prime_1000bits_bc9ae128987fd5d9.json",
-    "OM337_prime_1000bits_c446c654fec55359.json",
-    "OM337_prime_1000bits_c968066b8bd82430.json",
-    "OM337_prime_1000bits_d1e9d58c1e83ccc6.json",
-    "OM337_prime_1000bits_d246025718076a91.json",
-    "OM337_prime_1000bits_d3fca099e7112157.json",
-    "OM337_prime_1000bits_d41c66c04f6ef947.json",
-    "OM337_prime_1000bits_d877c3cc0162026d.json",
-    "OM337_prime_1000bits_da708583a6357eed.json",
-    "OM337_prime_1000bits_dc940386d147c30e.json",
-    "OM337_prime_1000bits_e6dd33637cae5f9e.json",
-    "OM337_prime_1000bits_e868f70caf784c98.json",
-    "OM337_prime_1000bits_ef6af75308d42979.json",
-    "OM337_prime_1000bits_efeabfbff3587df4.json",
-    "OM337_prime_1000bits_f182ba736624a796.json",
-    "OM337_prime_1000bits_f574526c8f7c4342.json",
-    "OM337_prime_1000bits_f7b222dfb1c9c44c.json",
-    "OM337_prime_1000bits_fe22ff8177485b11.json",
-    "OM337_prime_1000bits_fe3d0ac147afa708.json",
-    
-    "OM337_prime_10000bits_0fc17e2173b3cf91.json",
-    "OM337_prime_10000bits_18bead429a9bbc07.json",
-    "OM337_prime_10000bits_fc5c9d55b37264ea.json",
-    "OM337_prime_10000bits_0ea3bf6eebd62e0a.json",
-    "OM337_prime_10000bits_4ec08fe55c04952c.json",
-    "OM337_prime_10000bits_3b84608828a7e94c.json",
-    "OM337_prime_10000bits_1a33a37f7f11ec7e.json",
-    "OM337_prime_10000bits_650514d264ffd8f3.json",
-    "OM337_prime_10000bits_c5bd1c3fbb1cf4a0.json",
-    "OM337_prime_10000bits_01bcf546366c2379.json",
-    "OM337_prime_10000bits_399a96862684bd48.json",
-    "OM337_prime_1024bits_9d4faafa2400d5c2.json",
-    "OM337_prime_12000bits_0fd3df27aad1050f.json",
-    "OM337_prime_12000bits_1444f5edcb3141a2.json",
-    "OM337_prime_12000bits_3c6d8885c5d641ce.json",
-    "OM337_prime_12000bits_a77c6e0e06084627.json",
-    "OM337_prime_128bits_73ce25eeb1a46caa.json",
-    "OM337_prime_128bits_dccbf5d744e5f7e1.json",
-    "OM337_prime_16382bits_034f9c22964c10e6.json",
-    "OM337_prime_16384bits_18124b5d35f801ac.json",
-    "OM337_prime_16384bits_1e380d64b3c7b264.json",
-    "OM337_prime_16384bits_fba99f401da6ec95.json",
-    "OM337_prime_2048bits_f2dcc5058cb838a4.json",
-    "OM337_prime_24000bits_1a91fd67b61f8e33.json",
-    "OM337_prime_24000bits_23e42c165a55d54b.json",
-    "OM337_prime_256bits_27ca84fb78c07ce8.json",
-    "OM337_prime_256bits_aaa327a06910042e.json",
-    "OM337_prime_26000bits_e3401c7a6596ac8f.json",
-    "OM337_prime_30001bits_48968c413187050c.json",
-    "OM337_prime_3070bits_ca80e030aeb17d41.json",
-    "OM337_prime_3070bits_d69f550a8eaadef5.json",
-    "OM337_prime_3bits_7902699be42c8a8e.json",
-    "OM337_prime_3bits_ef2d127de37b942b.json",
-    "OM337_prime_4000bits_cf33b8d7bdf22b37.json",
-    "OM337_prime_4000bits_bdc4b8154bcb7de3.json",
-    "OM337_prime_4000bits_e1cab95fa558c0ab.json",
-    "OM337_prime_4000bits_2b62dcf7b82ab99d.json",
-    "OM337_prime_4000bits_32bccd0b390a8b40.json",
-    "OM337_prime_4000bits_0f894c34f0e5bb1b.json",
-    "OM337_prime_4000bits_bb08950fc77528a3.json",
-    "OM337_prime_4000bits_b082729260b625ad.json",
-    "OM337_prime_4000bits_d6cc2382fda7136e.json",
-    "OM337_prime_4000bits_b0febd8b79765078.json",
-    "OM337_prime_4000bits_ab7887d80dccfa1a.json",
-    "OM337_prime_4000bits_c96a6998d6893b98.json",
-    "OM337_prime_4000bits_7bc850cd687a9698.json",
-    "OM337_prime_4000bits_3c1a0ff8c7770c39.json",
-    "OM337_prime_4000bits_0a167647335b3cbe.json",
-    "OM337_prime_4000bits_34dcd5d90d97e606.json",
-    "OM337_prime_4000bits_994ff1a6d9ce7797.json",
-    "OM337_prime_4000bits_5ef80814de7b0810.json",
-    "OM337_prime_4000bits_445304475ba2aebc.json",
-    "OM337_prime_4000bits_2e57edafd55700c9.json",
-    "OM337_prime_4000bits_a8943b916b3ed3a9.json",
-    "OM337_prime_4000bits_b02240558645c48e.json",
-    "OM337_prime_4000bits_1f8f6dad831d1cd6.json",
-    "OM337_prime_4000bits_a2556322a37dd302.json",
-    "OM337_prime_4000bits_57b63a25e7729fe6.json",
-    "OM337_prime_4000bits_4b55afb23010e01f.json",
-    "OM337_prime_4000bits_cd92d5d6d753886a.json",
-    "OM337_prime_4000bits_fb3db9a9390a0acc.json",
-    "OM337_prime_4000bits_134315cc704c1913.json",
-    "OM337_prime_4000bits_18fb7d32014f8774.json",
-    "OM337_prime_4000bits_2b5a32bf1f7e673c.json",
-    "OM337_prime_4000bits_17602881c3222829.json",
-    "OM337_prime_4000bits_301087419c713158.json",
-    "OM337_prime_4000bits_f7b376fe8d9172da.json",
-    "OM337_prime_4000bits_70e4acf9fab12a4d.json",
-    "OM337_prime_4000bits_5f8fc212f472d3d4.json",
-    "OM337_prime_4000bits_6a7c3ce6b69ab077.json",
-    "OM337_prime_4000bits_5f6cb8335f5cd0d5.json",
-    "OM337_prime_4000bits_f75a9e567f5722bb.json",
-    "OM337_prime_4000bits_b7633d7841a53238.json",
-    "OM337_prime_4000bits_e3586fc2dbb6fc52.json",
-    "OM337_prime_4096bits_2336c413186e7e16.json",
-    "OM337_prime_4096bits_3a389997237f3c95.json",
-    "OM337_prime_4096bits_4a5ba59becc639d4.json",
-    "OM337_prime_4096bits_7b21d569c6039f65.json",
-    "OM337_prime_4096bits_c786f1fdd11f7e44.json",
-    "OM337_prime_4200bits_3f31523e3a597c80.json",
-    "OM337_prime_5000bits_f5e5debb1f682c7c.json",
-    "OM337_prime_50381bits_5c3a1980b8645775.json",
-    "OM337_prime_512bits_9e16da4a0d436020.json",
-    "OM337_prime_512bits_b32670a81e9c2d2d.json",
-    "OM337_prime_8000bits_a02ec74eaa609413.json",
-    "OM337_prime_8190bits_fc9906810994f3a2.json",
-    "OM337_prime_8192bits_5c46d819b6e272a4.json",
-    "OM337_prime_8192bits_65fa42b58e27f675.json",
-    "OM337_prime_8192bits_807c42272a71058f.json",
-    "OM337_prime_8192bits_8f274d31e8b5f4c9.json"
-  ];
-  var METHODS = ['listar_certificados', 'cargar_certificado', 'inspeccionar_json', 'verificar_json',
-    'verificar_nodo', 'identidad_numero', 'verificar_numero_manual', 'verificar_paso_manual', 'auditar_numero'];
-
-  var BOOT = [
-    'import sys, json, concurrent.futures as cf',
-    'class _SyncExecutor:',
-    '    def __init__(self, max_workers=None): pass',
-    '    def submit(self, fn, *a, **k):',
-    '        f = cf.Future()',
-    '        try: f.set_result(fn(*a, **k))',
-    '        except BaseException as e: f.set_exception(e)',
-    '        return f',
-    '    def shutdown(self, *a, **k): pass',
-    'cf.ThreadPoolExecutor = _SyncExecutor',
-    'sys.set_int_max_str_digits(0)',
-    "sys.path[:0] = ['/app/modules/auditor', '/app/modules/interfaz']",
-    'import interfaz_3_AUDITOR as _ui',
-    '_api = _ui.ApiAuditor()',
-    '_ALLOWED = ' + JSON.stringify(METHODS),
-    'def _call(method, arg_json):',
-    '    if method not in _ALLOWED: raise ValueError(method)',
-    '    fn = getattr(_api, method)',
-    '    r = fn() if arg_json is None else fn(json.loads(arg_json))',
-    '    return json.dumps(r)'
-  ].join('\n');
-
-  function workerMain() {
-    var py = null;
-    self.onmessage = async function (ev) {
-      var m = ev.data;
-      if (m.type === 'init') {
-        try {
-          importScripts(m.pyodide + 'pyodide.js');
-          py = await loadPyodide({ indexURL: m.pyodide });
-          ['/app/modules/auditor', '/app/modules/interfaz', '/app/modules/certificates'].forEach(function (d) { py.FS.mkdirTree(d); });
-          var names = m.files.concat(m.certs.map(function (c) { return 'modules/certificates/' + c; }));
-          var texts = await Promise.all(names.map(async function (n) {
-            var r = await fetch(m.base + n);
-            if (!r.ok) throw new Error('No se pudo cargar ' + n + ' (HTTP ' + r.status + ')');
-            return r.text();
-          }));
-          names.forEach(function (n, i) { py.FS.writeFile('/app/' + n, texts[i]); });
-          py.runPython(m.boot);
-          self.postMessage({ type: 'ready' });
-        } catch (e) { self.postMessage({ type: 'fail', error: String(e && e.message || e) }); }
-        return;
-      }
-      try {
-        var call = py.globals.get('_call');
-        var out = call(m.method, m.arg);
-        call.destroy();
-        self.postMessage({ type: 'result', id: m.id, out: out });
-      } catch (e) { self.postMessage({ type: 'result', id: m.id, error: String(e && e.message || e) }); }
-    };
-  }
-
-  var worker = new Worker(URL.createObjectURL(new Blob(['(' + workerMain.toString() + ')()'], { type: 'text/javascript' })));
-  var ready = false, seq = 0, pending = new Map(), queue = [], failed = null, bar = null;
-
-  function banner(text, bad) {
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.style.cssText = 'position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:8px;font:13px system-ui,sans-serif;background:#111;color:#fff;border:1px solid #888;max-width:90vw';
-      document.documentElement.appendChild(bar);
-    }
-    bar.textContent = text;
-    bar.style.borderColor = bad ? '#e5484d' : '#888';
-  }
-
-  worker.onmessage = function (ev) {
-    var m = ev.data;
-    if (m.type === 'ready') {
-      ready = true;
-      if (bar) { bar.remove(); bar = null; }
-      queue.splice(0).forEach(function (q) { worker.postMessage(q); });
-      window.dispatchEvent(new Event('pywebviewready'));
-    } else if (m.type === 'fail') {
-      failed = m.error;
-      banner('No se pudo iniciar el motor Python: ' + m.error, true);
-      pending.forEach(function (p) { p.rej(new Error(m.error)); });
-      pending.clear(); queue.length = 0;
-    } else if (m.type === 'result') {
-      var p = pending.get(m.id); if (!p) return;
-      pending.delete(m.id);
-      if (m.error) p.rej(new Error(m.error)); else p.res(JSON.parse(m.out));
-    }
+  const worker = new Worker(new URL('web/worker.js', location.href), {type:'module'});
+  let pending = Promise.resolve(), failure = null, active = null;
+  let readyResolve, readyReject;
+  const ready = new Promise((resolve,reject)=>{readyResolve=resolve;readyReject=reject;});
+  ready.catch(()=>{});
+  function fail(e){failure=e;readyReject(e);if(active){active.reject(e);active=null;}}
+  worker.onerror=()=>fail(new Error('Motor C++23 no disponible'));
+  worker.onmessage=({data})=>{
+    if(data.type==='ready'){readyResolve();window.dispatchEvent(new Event('pywebviewready'));return;}
+    if(!active)return;
+    const p=active;active=null;
+    if(data.type==='result')p.resolve(data.result);else p.reject(new Error('Error del motor C++23'));
   };
-
-  function send(method, arg) {
-    return new Promise(function (res, rej) {
-      if (failed) { rej(new Error(failed)); return; }
-      var id = ++seq;
-      pending.set(id, { res: res, rej: rej });
-      var msg = { type: 'call', id: id, method: method, arg: arg === undefined ? null : JSON.stringify(arg) };
-      if (ready) worker.postMessage(msg); else queue.push(msg);
-    });
+  function call(op,...args){
+    const task=pending.then(async()=>{await ready;if(failure)throw failure;
+      return new Promise((resolve,reject)=>{active={resolve,reject};try{worker.postMessage({op,args});}catch(e){active=null;reject(e);}});
+    });pending=task.catch(()=>{});return task;
   }
-
-  var api = {};
-  METHODS.forEach(function (n) { api[n] = function (arg) { return send(n, arg); }; });
-  window.pywebview = { api: api };
-
-  banner('Cargando motor Python (Pyodide)… la primera vez tarda unos segundos');
-  worker.postMessage({ type: 'init', pyodide: PYODIDE, base: BASE, files: FILES, certs: CERTS, boot: BOOT });
+  async function identity(n){
+    const r=await call('identity',String(n),'');
+    if(r.status!=='ok')throw Error('Entrada rechazada por el auditor');
+    const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(r.N));
+    return {N_str:r.N,bits:r.bits,digitos:r.digits,sha256_N:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')};
+  }
+  async function audit(p){
+    if(!p||p.channel!=='FACTOR')throw Error('Capacidad aún no conectada al auditor C++23');
+    const id=await identity(p.n), r=await call('factor',id.N_str,String(p.factor));
+    if(r.status==='rejected')throw Error('Premisa rechazada por el auditor');
+    if(r.status==='composite')return {...id,estado:'COMPUESTO_VERIFICADO',mensaje_es:'Divisor propio verificado por FDP-01 / FDP-02.',mensaje_en:'Proper divisor verified by FDP-01 / FDP-02.',detalles_es:[r.divisor+' × '+r.quotient],detalles_en:[r.divisor+' × '+r.quotient]};
+    if(r.status==='inconclusive')return {...id,estado:'EVIDENCIA_INSUFICIENTE',mensaje_es:'El divisor aportado no demuestra composición.',mensaje_en:'The supplied divisor does not prove compositeness.'};
+    throw Error('Respuesta desconocida del auditor');
+  }
+  const unavailable=async()=>{throw Error('Capacidad aún no conectada al auditor C++23');};
+  window.pywebview={api:{identidad_numero:identity,auditar_numero:audit,listar_certificados:unavailable,cargar_certificado:unavailable,inspeccionar_json:unavailable,verificar_json:unavailable,verificar_nodo:unavailable,verificar_numero_manual:unavailable,verificar_paso_manual:unavailable}};
 })();
 </script>
 <style id="laboratorio-css">
@@ -1772,31 +1500,6 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-</script>
-<script>
-/* Transport only: existing Experiment Pages C++23/GMP worker. No fallback. */
-window.experimentCall = function(op, args) {
-  return new Promise(function(resolve, reject) {
-    var worker, settled = false;
-    function finish(error, value) {
-      if (settled) return;
-      settled = true;
-      if (worker) worker.terminate();
-      if (error) reject(error); else resolve(value);
-    }
-    try {
-      worker = new Worker(new URL('web/worker.js', document.baseURI), {type:'module'});
-      worker.onerror = function() { finish(new Error('C++23/GMP: motor no disponible')); };
-      worker.onmessageerror = worker.onerror;
-      worker.onmessage = function(ev) {
-        var m = ev.data;
-        if (m && m.type === 'ready') worker.postMessage({op:op,args:args.map(String)});
-        else if (m && m.type === 'result' && m.result && m.result.status !== 'rejected') finish(null,m.result);
-        else finish(new Error('C++23/GMP: operación rechazada'));
-      };
-    } catch(e) { finish(e); }
-  });
-};
 </script>
 <script id="ttac-motor">
 /* SPARTACO — Motor aritmético exacto T-TAC v1.1 (identidades T-TAC-01 … T-TAC-16)
@@ -3517,20 +3220,11 @@ const api=Object.freeze({SEGURIDAD,segmentos,cubre,plegar,capDinamica,capEstatic
     var ei = elemInfo(id);                                                           /* entero exacto (o región con su ficha); la clasificación no se recalcula */
     if (ei.region) setSel(ei.n, { x0: ei.x0, x1: ei.x1, y0: ei.y0, y1: ei.y1, z0: ei.z0, z1: ei.z1, k: ei.k }); else setSel(ei.n); selInfo(); V.dirty = true; request();
   }
-  var nativeGoSequence = 0;
-  async function goTo() {
-    var seq = ++nativeGoSequence;
+  function goTo() {
     var raw = $('tt-go').value.trim(), msg = '';
     if (!(/^[0-9]+$/.test(raw) || /^[0-9]{1,3}([ .,_][0-9]{3})+$/.test(raw))) msg = Lg('Entrada no válida: solo un entero no negativo (separadores de miles bien formados).', 'Invalid input: only a non-negative integer (well-formed thousands separators).');
     if (msg) { $('tt-go').style.outline = '2px solid #ef4444'; $('tt-err').textContent = msg; return; }
-    $('tt-go').style.outline = ''; $('tt-err').textContent = '';
-    var L0=String(M.L), B0=String(M.B), n0=raw.replace(/[ .,_]/g, '');
-    try {
-      var result=await window.experimentCall('geometry',[L0,B0,n0]);
-      if(seq!==nativeGoSequence || String(M.L)!==L0 || String(M.B)!==B0 || $('tt-go').value.trim()!==raw) return;
-      if(result.status!=='ok' || typeof result.N!=='string') throw new Error('C++23/GMP: geometría no disponible');
-      setSel(BigInt(result.N)); selInfo(); V.dirty=true; request();
-    } catch(e) { if(seq===nativeGoSequence) $('tt-err').textContent=String(e.message||e); }
+    $('tt-go').style.outline = ''; $('tt-err').textContent = ''; setSel(BigInt(raw.replace(/[ .,_]/g, ''))); selInfo(); V.dirty = true; request();
   }
   function syncSliders() { $('tt-rx').value = Math.round(V.rx); $('tt-ry').value = Math.round(V.ry); $('tt-rz').value = Math.round(V.rz); }
 
@@ -4280,12 +3974,7 @@ function paramsView(prefix,params){if(!params||typeof params!=='object')return '
 function bitsOf(s){try{let x=BigInt(String(s));if(x<0n)x=-x;return x===0n?0:x.toString(2).length;}catch(e){return null;}}
 function typeName(x){return (dict[lang].typeNames||{})[x]||x||'?';}
 function ruleName(r){if(!r)return '';return (dict[lang].rules||{})[r]||r;}
-async function bridge(method,arg){if(method==='auditar_numero' && arg && arg.channel==='FACTOR'){
- const r=await window.experimentCall('factor',[arg.n,arg.factor]);
- if(r.status==='composite') return {estado:'COMPUESTO_VERIFICADO',N_str:r.N,divisor:r.divisor,cociente:r.quotient,mensaje_es:'Factor exacto verificado por C++23/GMP.',mensaje_en:'Exact factor verified by C++23/GMP.',detalles_es:[r.N+' = '+r.divisor+' × '+r.quotient],detalles_en:[r.N+' = '+r.divisor+' × '+r.quotient]};
- if(r.status==='inconclusive') return {estado:'EVIDENCIA_INSUFICIENTE',N_str:arg.n,mensaje_es:'El factor no divide exactamente a N.',mensaje_en:'The factor does not divide N exactly.'};
- throw Error('Respuesta del motor no reconocida');
- }const api=window.pywebview&&window.pywebview.api;if(!api||typeof api[method]!=='function')throw Error(t('errBridge'));return arg===undefined?await api[method]():await api[method](arg);}
+async function bridge(method,arg){const api=window.pywebview&&window.pywebview.api;if(!api||typeof api[method]!=='function')throw Error(t('errBridge'));return arg===undefined?await api[method]():await api[method](arg);}
 function showTab(v){for(const x of ['audit','chain','about']){$('view-'+x).classList.toggle('hidden',x!==v);$('tab-'+x).classList.toggle('active',x===v);}}
 /* ---------- static texts ---------- */
 function applyStatic(){document.documentElement.lang=lang;document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});document.querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh);});document.querySelectorAll('.emb').forEach(e=>{e.dataset.lang=lang;});$('emb-about').setAttribute('aria-label',t('embLabel'));for(const l of ['es','en'])$('lang-'+l).classList.toggle('active',l===lang);}
