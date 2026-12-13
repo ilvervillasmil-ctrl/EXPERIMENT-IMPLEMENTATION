@@ -2263,8 +2263,100 @@ Z compact_volume(Z F, Z W, Z H, Z beta)
 }
 
 // ====================================================
-// REFINAMIENTOS REPRESENTACIONALES PROPUESTOS
+// REFINAMIENTOS REPRESENTACIONALES
 // ====================================================
+
+// T-TAC-22.9
+// Fractal arithmetic refinement.
+// ··────────────────────────────────────────────────────────────────────··
+// • Window3
+// • zoom_axis
+// • zoom
+// ··────────────────────────────────────────────────────────────────────··
+//
+// MATHEMATICAL FOUNDATION / CONTRACT
+//
+// C = [0,B)^3
+// R = Rx × Ry × Rz
+// R' ⊆ R ⊆ C
+//
+// A(x,y,z) = L + x + By + B²z
+//
+// A|R'(p) = A|R(p) = A(p)
+//
+// G >= 2
+// g = min(G, |I|)
+//
+// I_j = [a + floor(jm/g),
+//        a + floor((j+1)m/g))
+//
+// R = disjoint_union(R_ijk)
+//
+// |R| = sum |R_ijk|
+//
+// Absolute coordinates remain invariant.
+// Arithmetic identity remains invariant.
+// The observation window alone is refined.
+//
+// Dependencies:
+// T-TAC-01
+// T-TAC-21.4
+// T-TAC-22.1
+// T-TAC-22.6
+// T-TAC-22.8
+//
+// ··────────────────────────────────────────────────────────────────────··
+
+template<class Z>
+using Window3 = Coordinate3<Interval<Z>>;
+
+
+// ··────────────────────────────────────────────────────────────────────··
+// • zoom_axis
+// ··────────────────────────────────────────────────────────────────────··
+
+template<class Z>
+Interval<Z> zoom_axis(
+    Interval<Z> r,
+    Z G,
+    Z x)
+{
+    const Z m = r.cardinality();
+
+    require(G >= Z(2));
+    require(m > Z(0));
+
+    const Z g = G < m ? G : m;
+
+    return refine(
+        r,
+        g,
+        partition_index(
+            r.lower,
+            m,
+            g,
+            x
+        )
+    );
+}
+
+
+// ··────────────────────────────────────────────────────────────────────··
+// • zoom
+// ··────────────────────────────────────────────────────────────────────··
+
+template<class Z>
+Window3<Z> zoom(
+    Window3<Z> r,
+    Z G,
+    Coordinate3<Z> p)
+{
+    return {
+        zoom_axis(r.x, G, p.x),
+        zoom_axis(r.y, G, p.y),
+        zoom_axis(r.z, G, p.z)
+    };
+}
 
 // Correspondencia exacta del centro de una posición
 // sobre una extensión virtual.
