@@ -1983,3 +1983,29 @@ mod pruebas_refinacion_quirurgica {
         assert_eq!(bits_resultado(3,u128::MAX), None);
     }
 }
+
+// Pinza: only physical quantities cross this ABI. The integer, square root
+// and next unchecked divisor always stay in the mathematical engine.
+#[no_mangle]
+pub extern "C" fn core_pinza_segmento(pending: u64, observed: u64, elapsed_ns: u64,
+                                      host_interval_ns: u64) -> u64 {
+    #[cfg(target_arch = "wasm32")]
+    let budget = host_interval_ns;
+    #[cfg(not(target_arch = "wasm32"))]
+    let budget = match std::env::var("EXPERIMENT_PINZA_NS") {
+        Ok(raw) => raw.parse::<u64>().unwrap_or(0),
+        Err(std::env::VarError::NotPresent) => host_interval_ns,
+        Err(_) => 0,
+    };
+    pinza_capacity(pending, observed, elapsed_ns, budget)
+}
+
+fn pinza_capacity(pending: u64, observed: u64, elapsed_ns: u64, budget: u64) -> u64 {
+    if pending == 0 || budget == 0 { return 0; }
+    // The first indivisible trial supplies a measurement, never a domain bound.
+    if observed == 0 { return 1; }
+    let cost = u128::from(elapsed_ns.max(1)).div_ceil(u128::from(observed));
+    let capacity = CantidadesU128::from([("ns".to_string(), u128::from(budget))]);
+    let demand = BTreeMap::from([("ns".to_string(), DemandaLineal{fijo:0,por_unidad:cost})]);
+    cap_dinamica_determinada(&capacity,&demand,u128::from(pending)).unwrap_or(0) as u64
+}
