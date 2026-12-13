@@ -2,10 +2,11 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 if [[ "${1:-}" == "--web" ]]; then
+    bash modules/auditor/build_wasm.sh
     exec bash modules/T_TAC/build_wasm.sh
 fi
 mkdir -p build
 "${RUSTC:-rustc}" --edition=2021 -O --crate-type=rlib core/administrador_responsabilidades.rs -o build/libadministrador_responsabilidades.rlib
-"${CXX:-g++}" -std=c++23 -O2 -fPIC -shared modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/libauditor.so
+bash modules/auditor/build_native.sh
 "${CXX:-g++}" -std=c++23 -O2 -fPIC -shared modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/libttac.so
 printf '%s\n' 'CORE, AUDITOR y T-TAC compilados y disponibles en build/'

@@ -461,6 +461,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
 }
 }
 </style>
+<script src="modules/auditor/bridge.js"></script>
 <script id="laboratorio-js">
 /* =====================================================================
  * LABORATORIO MATEMÁTICO · ocupación aritmética por potencias
@@ -1643,7 +1644,7 @@ useCertN:'USAR EL N DEL CERTIFICADO',
 fFactor:'FACTOR (divisor candidato)',fMod:'MÓDULOS (separados por coma)',fP:'p (N = 2p + d)',fD:'d (N = 2p + d)',fRes:'RESTOS / DIVISORES (separados por coma)',
 sP:'p (ancestro primo)',sU:'u (opcional: se calcula)',sA:'a (base; por defecto 2)',sFac:'FACTORES q:a (separados por coma)',sPP:'P (parámetro de Lucas)',sQ:'Q (por defecto 1)',
 loaded:'Cargado',inspecting:'Inspeccionando…',elapsed:'transcurrido',
-errBridge:'Puente Python no disponible. Inicia la app con: python rum.py',
+errBridge:'Puente C++ no disponible. Inicia ./run_web',
 errJson:'El texto no es un JSON válido',
 chanNames:{FACTOR:'FACTOR',MODULO:'MÓDULO',TD:'TD',RESTO:'RESTO',TANA:'TANA'},
 chanDescs:{FACTOR:'Comprueba un divisor no trivial exacto de N',MODULO:'Comprueba N ≡ 0 (mod m) para los módulos dados',PINZA:'Motor privado OM337: no incluido en el verificador público',TD:'Comprueba la identidad exacta N = 2p + d',RESTO:'Comprueba divisibilidad por los restos/divisores dados',TANA:'Verifica que el certificado cargado prueba ESTE N'},
@@ -1657,9 +1658,9 @@ embLabel:'Emblema del auditor SPARTACO / OM337',
 embLegend:'Anillo exterior: los 4 veredictos del auditor. Anillo medio: las 6 vías de evidencia (PINZA: motor privado, no incluida). Anillo interior: los 4 tipos de nodo TANA. Centro: el entero N.',
 arch:[
 ['Alcance',['Verificador público e independiente: comprueba la primalidad de un entero con sus propias herramientas matemáticas públicas.','No es un certificador OM337: no genera primos, no ejecuta ni contiene el motor privado y no acepta una declaración como prueba.','Todo es aritmética entera exacta y determinista, sin conexión.']],
-['Invariantes',['El entero N es la única fuente de verdad: bits, dígitos y SHA-256(N) se recalculan siempre desde N.','Dos veredictos separados: el veredicto matemático y el estado de metadatos. Unos metadatos incorrectos no invalidan una prueba válida; una etiqueta falsa nunca certifica.','Dos hashes separados: SHA-256(N) (ASCII decimal, SHA256-ASCII-DECIMAL-v1) y SHA-256 del archivo JSON.','Sin límite de bits ni de tiempo al verificar certificados; solo las hojas pinza tienen una cota determinista de 48 bits.','Entrada estricta: N y los parámetros solo admiten enteros exactos (se rechazan decimales, booleanos y notación científica).']],
-['Tipos de nodo TANA',['pinza — TEO-5: división exacta hasta ⌊√n⌋ (hojas ≤ 48 bits).','pock — TEO-9 Pocklington: T3-1 n impar; T3-2 F certificado antes; T3-3 n − 1 = u·F; T3-4 F² > n o (2F + 1)² > n; T3-5 a^(n−1) ≡ 1; T3-6 gcd(a^u − 1, n) = 1.','multi_pock — TEO-12 T–MA1: qᵢ distintos certificados antes, qᵢ | n − 1, Fermat y orden por ancestro, (∏qᵢ + 1)² > n.','lucas — TEO-16 T–B2 (y TEO-18): n + 1 = u·F, (D/n) = −1, gcd(n, 2PQD) = 1, gcd(U_u, n) = 1, U_(n+1) ≡ 0 (mod n), (2F − 1)² > n.','Cada nodo se verifica por separado: ecuaciones del teorema y dependencia de ancestros se informan por separado.']],
-['Herramientas para N escrito a mano',['Filtro FDP B1 (3, 2, 7, 5) y división exacta hasta min(⌊√N⌋, 100 000).','N < 2^64: Miller–Rabin determinista con las 7 bases de Sinclair (2011): prueba completa.','N ≥ 2^64: búsqueda de testigos de composición con bases 2…37. Sin testigo el resultado es EVIDENCIA INSUFICIENTE: nunca se declara primo sin certificado o paso manual.','Pasos manuales: Pocklington, Multi-Pocklington y Lucas (T–B2) con las mismas funciones de los nodos.']],
+['Invariantes',['El entero N es la única fuente de verdad: bits, dígitos y SHA-256(N) se recalculan siempre desde N.','Dos veredictos separados: el veredicto matemático y el estado de metadatos. Unos metadatos incorrectos no invalidan una prueba válida; una etiqueta falsa nunca certifica.','Dos hashes separados: SHA-256(N) (ASCII decimal, SHA256-ASCII-DECIMAL-v1) y SHA-256 del archivo JSON.','Sin límite de bits ni de tiempo al verificar certificados; CORE administra los tramos de Pinza.','Entrada estricta: N y los parámetros solo admiten enteros exactos (se rechazan decimales, booleanos y notación científica).']],
+['Tipos de nodo TANA',['pinza — TEO-5: división exacta hasta ⌊√n⌋ por tramos.','pock — TEO-9 Pocklington: T3-1 n impar; T3-2 F certificado antes; T3-3 n − 1 = u·F; T3-4 F² > n o (2F + 1)² > n; T3-5 a^(n−1) ≡ 1; T3-6 gcd(a^u − 1, n) = 1.','multi_pock — TEO-12 T–MA1: qᵢ distintos certificados antes, qᵢ | n − 1, Fermat y orden por ancestro, (∏qᵢ + 1)² > n.','lucas — TEO-16 T–B2 (y TEO-18): n + 1 = u·F, (D/n) = −1, gcd(n, 2PQD) = 1, gcd(U_u, n) = 1, U_(n+1) ≡ 0 (mod n), (2F − 1)² > n.','Cada nodo se verifica por separado: ecuaciones del teorema y dependencia de ancestros se informan por separado.']],
+['Herramientas para N escrito a mano',['Filtro FDP B1 (3, 2, 7, 5) y división exacta en el tramo concedido por CORE.','N < 2^64: Miller–Rabin determinista con las 7 bases de Sinclair (2011): prueba completa.','N ≥ 2^64: búsqueda de testigos de composición con bases 2…37. Sin testigo el resultado es EVIDENCIA INSUFICIENTE: nunca se declara primo sin certificado o paso manual.','Pasos manuales: Pocklington, Multi-Pocklington y Lucas (T–B2) con las mismas funciones de los nodos.']],
 ['Vías de evidencia',['FACTOR — divisor no trivial exacto.','MÓDULO — congruencia N ≡ 0 (mod m).','TD — identidad algebraica N = 2p + d (no prueba primalidad).','RESTO — divisibilidad por restos suministrados.','TANA — certificado determinista que prueba exactamente ese N.','PINZA — motor privado OM337: no incluido en este verificador público.']],
 ['Estados',['PRIMO POR DESCARTE / PRIMO CERTIFICADO — cadena TANA verificada.','PRIMO (DETERMINISTA) — prueba pública completa para N escrito a mano.','COMPUESTO VERIFICADO — divisor o testigo exacto.','EVIDENCIA INSUFICIENTE — la evidencia no basta.','CONTRADICCIÓN DETECTADA — una relación declarada es falsa.','PASO VÁLIDO · PREMISA EXTERNA — ecuaciones correctas; falta probar el ancestro.']]
 ],
@@ -1717,7 +1718,7 @@ useCertN:'USE THE CERTIFICATE\'S N',
 fFactor:'FACTOR (candidate divisor)',fMod:'MODULI (comma-separated)',fP:'p (N = 2p + d)',fD:'d (N = 2p + d)',fRes:'REMAINDERS / DIVISORS (comma-separated)',
 sP:'p (prime ancestor)',sU:'u (optional: computed)',sA:'a (base; default 2)',sFac:'FACTORS q:a (comma-separated)',sPP:'P (Lucas parameter)',sQ:'Q (default 1)',
 loaded:'Loaded',inspecting:'Inspecting…',elapsed:'elapsed',
-errBridge:'Python bridge unavailable. Start the app with: python rum.py',
+errBridge:'C++ bridge unavailable. Start ./run_web',
 errJson:'The text is not valid JSON',
 chanNames:{FACTOR:'FACTOR',MODULO:'MODULO',TD:'TD',RESTO:'REMAINDER',TANA:'TANA'},
 chanDescs:{FACTOR:'Checks an exact nontrivial divisor of N',MODULO:'Checks N ≡ 0 (mod m) for the given moduli',PINZA:'Private OM337 engine: not included in the public verifier',TD:'Checks the exact identity N = 2p + d',RESTO:'Checks divisibility by the given remainders/divisors',TANA:'Verifies that the loaded certificate proves THIS N'},
@@ -1731,9 +1732,9 @@ embLabel:'SPARTACO / OM337 auditor emblem',
 embLegend:'Outer ring: the auditor\'s 4 verdicts. Middle ring: the 6 evidence channels (PINZA: private engine, not included). Inner ring: the 4 TANA node types. Center: the integer N.',
 arch:[
 ['Scope',['Independent public verifier: it checks the primality of an integer with its own public mathematical tools.','It is not an OM337 certifier: it does not generate primes, does not run or contain the private engine, and never accepts a declaration as proof.','Everything is exact, deterministic integer arithmetic, offline.']],
-['Invariants',['The integer N is the single source of truth: bits, digits and SHA-256(N) are always recomputed from N.','Two separate verdicts: the mathematical verdict and the metadata status. Wrong metadata never invalidates a valid proof; a forged label never certifies.','Two separate hashes: SHA-256(N) (ASCII decimal, SHA256-ASCII-DECIMAL-v1) and SHA-256 of the JSON file.','No bit-size or time limit when verifying certificates; only pinza leaves have a deterministic 48-bit bound.','Strict input: N and parameters accept exact integers only (decimals, booleans and scientific notation are rejected).']],
-['TANA node types',['pinza — TEO-5: exact trial division up to ⌊√n⌋ (leaves ≤ 48 bits).','pock — TEO-9 Pocklington: T3-1 n odd; T3-2 F certified earlier; T3-3 n − 1 = u·F; T3-4 F² > n or (2F + 1)² > n; T3-5 a^(n−1) ≡ 1; T3-6 gcd(a^u − 1, n) = 1.','multi_pock — TEO-12 T–MA1: distinct qᵢ certified earlier, qᵢ | n − 1, Fermat and order per ancestor, (∏qᵢ + 1)² > n.','lucas — TEO-16 T–B2 (and TEO-18): n + 1 = u·F, (D/n) = −1, gcd(n, 2PQD) = 1, gcd(U_u, n) = 1, U_(n+1) ≡ 0 (mod n), (2F − 1)² > n.','Each node is verified on its own: theorem equations and ancestor dependency are reported separately.']],
-['Tools for a hand-typed N',['FDP B1 filter (3, 2, 7, 5) and exact trial division up to min(⌊√N⌋, 100,000).','N < 2^64: deterministic Miller–Rabin with Sinclair\'s 7 bases (2011): a complete proof.','N ≥ 2^64: search for compositeness witnesses with bases 2…37. With no witness the result is INSUFFICIENT EVIDENCE: primality is never claimed without a certificate or a manual step.','Manual steps: Pocklington, Multi-Pocklington and Lucas (T–B2) with the same functions used for nodes.']],
+['Invariants',['The integer N is the single source of truth: bits, digits and SHA-256(N) are always recomputed from N.','Two separate verdicts: the mathematical verdict and the metadata status. Wrong metadata never invalidates a valid proof; a forged label never certifies.','Two separate hashes: SHA-256(N) (ASCII decimal, SHA256-ASCII-DECIMAL-v1) and SHA-256 of the JSON file.','No bit-size or time limit when verifying certificates; CORE manages Pinza segments.','Strict input: N and parameters accept exact integers only (decimals, booleans and scientific notation are rejected).']],
+['TANA node types',['pinza — TEO-5: exact trial division up to ⌊√n⌋ in segments.','pock — TEO-9 Pocklington: T3-1 n odd; T3-2 F certified earlier; T3-3 n − 1 = u·F; T3-4 F² > n or (2F + 1)² > n; T3-5 a^(n−1) ≡ 1; T3-6 gcd(a^u − 1, n) = 1.','multi_pock — TEO-12 T–MA1: distinct qᵢ certified earlier, qᵢ | n − 1, Fermat and order per ancestor, (∏qᵢ + 1)² > n.','lucas — TEO-16 T–B2 (and TEO-18): n + 1 = u·F, (D/n) = −1, gcd(n, 2PQD) = 1, gcd(U_u, n) = 1, U_(n+1) ≡ 0 (mod n), (2F − 1)² > n.','Each node is verified on its own: theorem equations and ancestor dependency are reported separately.']],
+['Tools for a hand-typed N',['FDP B1 filter (3, 2, 7, 5) and exact trial division in the segment granted by CORE.','N < 2^64: deterministic Miller–Rabin with Sinclair\'s 7 bases (2011): a complete proof.','N ≥ 2^64: search for compositeness witnesses with bases 2…37. With no witness the result is INSUFFICIENT EVIDENCE: primality is never claimed without a certificate or a manual step.','Manual steps: Pocklington, Multi-Pocklington and Lucas (T–B2) with the same functions used for nodes.']],
 ['Evidence channels',['FACTOR — exact nontrivial divisor.','MODULO — congruence N ≡ 0 (mod m).','TD — algebraic identity N = 2p + d (does not prove primality).','REMAINDER — divisibility by supplied remainders.','TANA — deterministic certificate that proves exactly that N.','PINZA — private OM337 engine: not included in this public verifier.']],
 ['States',['PRIME BY ELIMINATION / CERTIFIED PRIME — TANA chain verified.','PRIME (DETERMINISTIC) — complete public proof for a hand-typed N.','VERIFIED COMPOSITE — exact divisor or witness.','INSUFFICIENT EVIDENCE — the evidence is not enough.','CONTRADICTION DETECTED — a declared relation is false.','VALID STEP · EXTERNAL PREMISE — equations hold; the ancestor still needs a proof.']]
 ],
@@ -1772,10 +1773,10 @@ function t(k){const v=dict[lang][k];return v===undefined?k:v;}
 function fmt(k,o){let s=t(k);for(const [a,b] of Object.entries(o||{}))s=s.split('{'+a+'}').join(b);return s;}
 function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function L(o,base){if(!o)return '';return lang==='es'?(o[base+'_es']??o[base]??''):(o[base+'_en']??o[base]??o[base+'_es']??'');}
-function est(e){return (dict[lang].est||{})[e]||e||'';}
+function est(e){if(e==='OPERACION_SUSPENDIDA')return lang==='es'?'Operación suspendida':'Operation suspended';return (dict[lang].est||{})[e]||e||'';}
 function estCls(e){if(['PRIMO_POR_DESCARTE','PRIMO_CERTIFICADO','PRIMO_DETERMINISTA','COHERENTES'].includes(e))return 'pill-ok';if(['COMPUESTO_VERIFICADO','NO_PRIMO','CERTIFICADO_INVALIDO','PASO_RECHAZADO','CONTRADICCION_DETECTADA','INCOHERENTES','ENTRADA_INVALIDA','ERROR'].includes(e))return 'pill-bad';return 'pill-warn';}
 function pill(e,txt){return `<span class="pill ${estCls(e)}">${safe(txt||est(e))}</span>`;}
-function cleanN(v){return String(v||'').replace(/\s+/g,'');}
+function cleanN(v){return String(v||'').trim();}
 function isInt(v){return /^[+-]?[0-9]+$/.test(cleanN(v));}
 function msTxt(ms){if(ms==null)return '';return ms>=1000?(ms/1000).toFixed(3)+' '+t('seconds'):Number(ms).toFixed(1)+' '+t('ms');}
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>el.classList.remove('on'),1300);}
@@ -1801,14 +1802,17 @@ function nv(key,str,meta){NUMMETA[key]=[str,meta];return numView(key,str,meta);}
 function toggleNum(key){if(EXP.has(key))EXP.delete(key);else EXP.add(key);const m=NUMMETA[key];if(!m)return;document.querySelectorAll(`[data-numkey="${key}"]`).forEach(el=>{el.outerHTML=numView(key,m[0],m[1]);});}
 function checksTable(list){if(!Array.isArray(list)||!list.length)return '';return `<table class="chk"><tr><th></th><th>ID</th><th>${safe(t('formula'))}</th><th>${safe(t('detail'))}</th></tr>`+list.map(c=>`<tr><td class="${c.ok?'okc':'koc'}">${c.ok?'✓':'✗'}</td><td class="mono">${safe(c.id)}</td><td class="f">${safe(c.formula)}</td><td class="d">${safe(L(c,'detail'))}</td></tr>`).join('')+'</table>';}
 function paramsView(prefix,params){if(!params||typeof params!=='object')return '';const pn=dict[lang].paramNames;let h='';
- for(const [k,v] of Object.entries(params)){if(k==='ancestros'&&Array.isArray(v)){h+=`<div class="lbl" style="font-size:11px;color:var(--muted);margin-top:6px">${safe(pn.ancestros)}</div>`;v.forEach((x,j)=>{h+=nv(`${prefix}-anc${j}`,x.q,{label:`q${j+1} · a${j+1} = ${x.a}`,bits:bitsOf(x.q)});});continue;}
+ let paramIndex=0;for(const [k,v] of Object.entries(params)){paramIndex++;if(k==='ancestros'&&Array.isArray(v)){h+=`<div class="lbl" style="font-size:11px;color:var(--muted);margin-top:6px">${safe(pn.ancestros)}</div>`;v.forEach((x,j)=>{h+=nv(`${prefix}-anc${j}`,x?.q,{label:`q${j+1} · a${j+1} = ${x?.a}`});});continue;}
   if(v!==null&&typeof v==='object')continue;const s=String(v);const label=pn[k]||k;
-  if(/^[+-]?[0-9]+$/.test(s)&&s.length>24)h+=nv(`${prefix}-${k}`,s,{label,bits:bitsOf(s)});else h+=`<div class="kv" style="margin:3px 0"><div>${safe(label)}</div><div class="mono">${safe(s)}</div></div>`;}
+  if(/^[+-]?[0-9]+$/.test(s)&&s.length>24)h+=nv(`${prefix}-param${paramIndex}`,s,{label});else h+=`<div class="kv" style="margin:3px 0"><div>${safe(label)}</div><div class="mono">${safe(s)}</div></div>`;}
  return h;}
-function bitsOf(s){try{let x=BigInt(String(s));if(x<0n)x=-x;return x===0n?0:x.toString(2).length;}catch(e){return null;}}
+
 function typeName(x){return (dict[lang].typeNames||{})[x]||x||'?';}
 function ruleName(r){if(!r)return '';return (dict[lang].rules||{})[r]||r;}
-async function bridge(method,arg){throw new Error('AUDITOR: conexión C++ pendiente (' + method + ')');}
+async function bridge(method,arg){
+  if(!window.auditorBridge)throw Error('No se cargó el puente del auditor C++');
+  return window.auditorBridge(method,arg);
+}
 function showTab(v){for(const x of ['audit','chain','about']){$('view-'+x).classList.toggle('hidden',x!==v);$('tab-'+x).classList.toggle('active',x===v);}}
 /* ---------- static texts ---------- */
 function applyStatic(){document.documentElement.lang=lang;document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t(el.dataset.i18n);});document.querySelectorAll('[data-i18n-ph]').forEach(el=>{el.placeholder=t(el.dataset.i18nPh);});document.querySelectorAll('.emb').forEach(e=>{e.dataset.lang=lang;});$('emb-about').setAttribute('aria-label',t('embLabel'));for(const l of ['es','en'])$('lang-'+l).classList.toggle('active',l===lang);}
@@ -1876,12 +1880,12 @@ function clearAll(){clearTimeout(identTimer);++S.identReq;$('n').value='';S.boun
 /* ---------- Panel 03: results ---------- */
 function renderResult(){renderAuditResult();const b=$('result-box');if(S.inspect){const h=document.createElement('div');h.innerHTML='<h3>'+safe(lang==='es'?'Dictamen del certificado · independiente de la entrada manual':'Certificate verdict · independent of manual input')+'</h3>'+certSummary(true);b.appendChild(h);}}
 function renderAuditResult(){const b=$('result-box');const x=S.last;if(!x){b.innerHTML=`<p class="note">${safe(t('resultEmpty'))}</p>`;return;}
- if(x.kind==='error'){b.innerHTML=`${pill('ERROR')}<p class="koc">${safe(x.msg)}</p>`;return;}
- const r=x.r||{};
+ if(x.kind==='error'){b.innerHTML=`${pill(x.estado||'ERROR')}<p class="koc">${safe(x.msg)}</p>`;return;}
+ const r=x.r||{};if(r.estado==='OPERACION_SUSPENDIDA'){b.innerHTML=pill(r.estado)+' '+safe(r.motivo);return;}
  if(r.estado==='ENTRADA_INVALIDA'){b.innerHTML=`${pill('ENTRADA_INVALIDA')}<p>${safe(L(r,'error'))}</p>`;return;}
  if(x.kind==='manual'){let h=`<div class="estado-head">${pill(r.estado)}<span class="note">${safe(t('method'))}: ${safe((dict[lang].methods||{})[r.metodo]||r.metodo)} · ${safe(msTxt(r.tiempo_ms))}</span></div><p>${safe(L(r,'veredicto'))}</p>`;
   h+=nv('res-N',r.N_str,{label:'N',bits:r.bits,digits:r.digitos,sha:r.sha256_N});
-  if(r.divisor!=null){h+=`<div class="kv"><div>${safe(t('divisor'))}</div><div class="mono">${safe(r.divisor)}</div></div>`+nv('res-q',r.cociente,{label:t('quotient'),bits:bitsOf(r.cociente)});}
+  if(r.divisor!=null){h+=`<div class="kv"><div>${safe(t('divisor'))}</div><div class="mono">${safe(r.divisor)}</div></div>`+nv('res-q',r.cociente,{label:t('quotient'),bits:r.bits_cociente});}
   if(r.testigo!=null)h+=`<div class="kv"><div>${safe(t('witness'))}</div><div class="mono">a = ${safe(r.testigo)}</div></div>`;
   h+=`<h3 style="margin-top:10px">${safe(t('checks'))}</h3>`+checksTable(r.checks);b.innerHTML=h;return;}
  if(x.kind==='paso'){let h=`<div class="estado-head">${pill(r.estado)}<span class="note">${safe(t('theorem'))}: ${safe(r.teorema)} · ${safe(msTxt(r.tiempo_ms))}</span></div><p>${safe(L(r,'veredicto'))}</p>`;
@@ -1898,6 +1902,7 @@ function certSummary(withBtn){const i=S.inspect;if(!i)return `<p class="note">${
  let h=`<div class="estado-head"><span class="note">${safe(t('mathVerdict'))}:</span>${pill(mv==='PRIMO_CERTIFICADO'?'PRIMO_CERTIFICADO':mv)}<span class="note">${safe(t('metaStatus'))}:</span>${pill(i.estado_metadatos)}${S.certBusy?`<span class="note" id="cert-timer"></span>`:''}</div>`;
  const title=lang==='es'?(md.titulo_es||md.title_en):(md.title_en||md.titulo_es);const issuer=lang==='es'?(md.emisor_es||md.issuer_en):(md.issuer_en||md.emisor_es);
  if(title)h+=`<p style="font-weight:800;margin:6px 0">${safe(title)}</p>`;
+ if(v?.estado==='ERROR'||v?.estado==='OPERACION_SUSPENDIDA')h+='<p class="note">'+safe(v.motivo||v.justificacion||v.error)+'</p>';
  if(v&&v.veredicto_matematico==='CERTIFICADO_INVALIDO')h+=`<p class="koc">${safe(t('reason'))}: ${safe(lang==='es'?(v.motivo_es||v.justificacion):(v.motivo_en||v.justificacion_en||v.justificacion))}</p>`;
  h+=`<div class="kv">${issuer?`<div>${safe(t('issuer'))}</div><div>${safe(issuer)}</div>`:''}<div>${safe(t('file'))}</div><div class="mono">${safe(S.certName||md.archivo||'')}</div>${md.formato?`<div>${safe(t('format'))}</div><div>${safe(md.formato)}</div>`:''}<div>${safe(t('numNodes'))}</div><div>${safe(i.num_nodos)}</div><div>${safe(t('nodeTypes'))}</div><div>${safe(Object.entries(i.resumen_tipos||{}).map(([k,n])=>typeName(k)+' × '+n).join(' · '))}</div>${v&&v.tiempo_ms!=null?`<div>${safe(t('time'))}</div><div>${safe(msTxt(v.tiempo_ms))}</div>`:''}</div>`;
  h+=nv('cert-N',i.N_str,{label:'N',bits:i.bits,digits:i.digitos,sha:i.sha256_N,shaOk:md.sha256_coincide??null,showDecl:true});
@@ -1908,14 +1913,14 @@ function certSummary(withBtn){const i=S.inspect;if(!i)return `<p class="note">${
 function renderCertStatus(){const el=$('cert-status');if(!S.certText){el.textContent='';return;}const i=S.inspect;let s=`${t('loaded')}: ${S.certName}`;if(i)s+=` · ${i.bits} ${t('bits')} · ${i.num_nodos} ${t('nodes')}`;else s+=` · ${t('inspecting')}`;if(S.certBusy)s+=` · ${t('busy')}`;else if(S.verif)s+=` · ${est(S.verif.veredicto_matematico||S.verif.estado)}`;el.textContent=s;}
 function beginCertLoad(){const load=++S.certLoad;++S.certToken;S.certBusy=false;S.certText=null;S.certName=null;S.inspect=null;S.verif=null;S.nodeRes={};revise();renderAll();return load;}
 function certLoadError(load,e){if(load!==S.certLoad)return;S.last={kind:'error',msg:String(e.message||e)};renderAll();}
-async function acceptCert(raw,name,load=beginCertLoad()){if(load!==S.certLoad)return;const tok=S.certToken;S.certText=raw;S.certName=name;EXP.forEach(k=>{if(k.startsWith('cert-')||k.startsWith('nd'))EXP.delete(k);});renderCertStatus();updateButtons();try{const r=await bridge('inspeccionar_json',raw);if(tok!==S.certToken)return;if(r.estado==='CERTIFICADO_INVALIDO'||r.estado==='ENTRADA_INVALIDA'){S.verif=r;S.certText=null;S.last={kind:'error',msg:L(r,'justificacion')||L(r,'error')};renderAll();return;}S.inspect=r;}catch(e){if(tok!==S.certToken)return;S.certText=null;certLoadError(load,e);return;}renderAll();await runCert();}
+async function acceptCert(raw,name,load=beginCertLoad()){if(load!==S.certLoad)return;const tok=S.certToken;S.certText=raw;S.certName=name;EXP.forEach(k=>{if(k.startsWith('cert-')||k.startsWith('nd'))EXP.delete(k);});renderCertStatus();updateButtons();try{const r=await bridge('inspeccionar_json',raw);if(tok!==S.certToken)return;if(r.estado==='CERTIFICADO_INVALIDO'||r.estado==='ENTRADA_INVALIDA'){S.verif=r;S.certText=null;S.last={kind:'error',estado:r.estado,msg:L(r,'justificacion')||L(r,'error')};renderAll();return;}S.inspect=r;}catch(e){if(tok!==S.certToken)return;S.certText=null;certLoadError(load,e);return;}renderAll();await runCert();}
 async function runCert(){if(!S.certText||!S.inspect||S.certBusy)return;const tok=S.certToken,raw=S.certText;S.certBusy=true;S.verif=null;S.certStart=Date.now();renderAll();const timer=setInterval(()=>{if(tok!==S.certToken)return;const el=$('result-box').querySelector('#cert-timer');if(el)el.textContent=`${((Date.now()-S.certStart)/1000).toFixed(1)} ${t('seconds')} ${t('elapsed')}`;},250);try{const r=await bridge('verificar_json',raw);if(tok===S.certToken)S.verif=r;}catch(e){if(tok===S.certToken)S.verif={estado:'ERROR',veredicto_matematico:'ERROR',justificacion:String(e.message||e),justificacion_en:String(e.message||e)};}finally{clearInterval(timer);if(tok===S.certToken){S.certBusy=false;renderAll();}}}
 async function loadRepoCert(){const name=$('repo-certs').value;if(!name)return;const load=beginCertLoad();try{const r=await bridge('cargar_certificado',name);if(load!==S.certLoad)return;if(!r||typeof r.contenido!=='string')throw Error(L(r,'error'));await acceptCert(r.contenido,r.nombre,load);}catch(e){certLoadError(load,e);}}
 async function loadCertFile(ev){const f=ev.target.files&&ev.target.files[0];if(!f)return;const load=beginCertLoad();try{await acceptCert(await f.text(),f.name,load);}catch(e){certLoadError(load,e);}}
 
 function dragOver(ev,on){ev.preventDefault();$('drop').classList.toggle('over',on);}
 async function dropFile(ev){ev.preventDefault();$('drop').classList.remove('over');const f=ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files[0];if(f){const load=beginCertLoad();try{await acceptCert(await f.text(),f.name,load);}catch(e){certLoadError(load,e);}}}
-async function usePasted(){const raw=$('cert-paste').value.trim();if(!raw)return;await acceptCert(raw,lang==='es'?'JSON pegado':'Pasted JSON');}
+async function usePasted(){const raw=$('cert-paste').value;if(!raw.trim())return;await acceptCert(raw,lang==='es'?'JSON pegado':'Pasted JSON');}
 function loadExample(){return acceptCert(JSON.stringify({N:'71',bits_N:7,arbol:[{tipo:'pinza',n:'5'},{tipo:'pinza',n:'7'},{tipo:'multi_pock',n:'71',ancestros:[{q:'5',a:'2'},{q:'7',a:'2'}]}]}),'example_71.json');}
 async function initRepo(){if(initRepo.busy||initRepo.done)return;initRepo.busy=true;try{const r=await bridge('listar_certificados');initRepo.done=true;S.repoList=r.certificados||[];const sel=$('repo-certs');for(const name of S.repoList){const o=document.createElement('option');o.value=name;o.textContent=name;sel.appendChild(o);}updateButtons();}catch(e){$('cert-status').textContent=String(e.message||e);}finally{initRepo.busy=false;}}
 /* ---------- Chain view ---------- */
@@ -1925,7 +1930,7 @@ function renderChain(){const box=$('chain-box');const i=S.inspect;if(!i){box.inn
  const yes=b=>b===true?`<span class="okc">✓</span>`:b===false?`<span class="koc">✗</span>`:'—';
  const mech=lang==='es'?md.mecanismo_es:md.mechanism_en;
  h+=`<div class="kv">${mech?`<div>${safe(t('mechanism'))}</div><div>${safe(mech)}</div>`:''}${md.version?`<div>${safe(t('version'))}</div><div>${safe(md.version)}</div>`:''}${md.fecha?`<div>${safe(t('date'))}</div><div>${safe(md.fecha)}</div>`:''}${md.motor?`<div>${safe(t('engine'))}</div><div>${safe(md.motor)}</div>`:''}${md.algoritmo_sha256_N?`<div>${safe(t('algoN'))}</div><div class="mono">${safe(md.algoritmo_sha256_N)}</div>`:''}<div>${safe(t('bitsDecl'))}</div><div>${safe(md.bits_declarados??'—')} ${yes(md.bits_coinciden)}</div>${md.uis_p!=null?`<div>${safe(t('uis'))}</div><div>${yes(md.uis_coincide)}</div>`:''}<div>${safe(t('shaTree'))}</div><div><span class="hash">${safe(md.sha256_arbol_calculado||'')}</span> ${yes(md.sha256_arbol_coincide)}</div>${md.veredicto_declarado!=null?`<div>${safe(t('declVerdict'))}</div><div>${safe(md.veredicto_declarado)}</div>`:''}</div>`;
- if(md.uis_p!=null)h+=nv('cert-uisp',md.uis_p,{label:'p (UIS: N = 2p + d)',bits:bitsOf(md.uis_p)})+`<div class="kv" style="margin:3px 0"><div>d</div><div class="mono">${safe(md.uis_d)}</div></div>`;
+ if(md.uis_p!=null)h+=nv('cert-uisp',md.uis_p,{label:'p (UIS: N = 2p + d)'})+`<div class="kv" style="margin:3px 0"><div>d</div><div class="mono">${safe(md.uis_d)}</div></div>`;
  if(i.notas_metadatos&&i.notas_metadatos.length)h+=`<details><summary>${safe(t('metaNotes'))}</summary><ul class="note">${i.notas_metadatos.map(n=>`<li>${n.ok===true?'✓':n.ok===false?'✗':'·'} ${safe(n[lang])}</li>`).join('')}</ul></details>`;
  h+=`<details id="raw-json" ontoggle="fillRaw(this)"><summary>${safe(t('rawJson'))}</summary><pre id="raw-pre" style="max-height:360px"></pre></details>`;
  const nodes=i.nodos_inspeccion||[];const det=(v&&v.detalles)||[];
@@ -1946,7 +1951,7 @@ function nodeCard(nd,d,k,nDet){const nr=S.nodeRes[k]||{};let status;
  h+=`<div class="actions"><button class="btn primary mini" onclick="verifyNode(${k})" ${nr.busy?'disabled':''}>${safe(nr.busy?t('verifyingNode'):t('verifyNode'))}</button>${nd.n_str!=null?`<button class="btn secondary mini" onclick="auditNodeN(${k})">${safe(t('auditNodeN'))}</button>`:''}${nr.res&&nr.open?`<button class="btn secondary mini" onclick="hideNode(${k})">${safe(t('hideNode'))}</button>`:''}</div>`;
  if(nr.res&&nr.open)h+=nodeResult(nr.res);
  return h+'</div>';}
-function nodeResult(r){if(r.estado==='CERTIFICADO_INVALIDO'||r.estado==='ENTRADA_INVALIDA'||r.estado==='ERROR')return `<div class="node-res">${pill(r.estado)} <span>${safe(L(r,'justificacion')||L(r,'error'))}</span></div>`;
+function nodeResult(r){if(r.estado==='OPERACION_SUSPENDIDA')return pill(r.estado)+' '+safe(r.motivo);if(r.estado==='CERTIFICADO_INVALIDO'||r.estado==='ENTRADA_INVALIDA'||r.estado==='ERROR')return `<div class="node-res">${pill(r.estado)} <span>${safe(L(r,'justificacion')||L(r,'error'))}</span></div>`;
  const yes=b=>b?`<span class="okc">✓ ${safe(t('ok'))}</span>`:`<span class="koc">✗ ${safe(t('fail'))}</span>`;
  return `<div class="node-res"><p style="margin:0 0 6px">${safe(L(r,'veredicto'))}</p><div class="kv"><div>${safe(t('theorem'))}</div><div>${safe(r.teorema||'')}</div><div>${safe(t('nodeMath'))}</div><div>${yes(r.nodo_matematicamente_valido)}</div><div>${safe(t('nodeDep'))}</div><div>${yes(r.dependencia_ancestros_valida)}</div><div>${safe(t('time'))}</div><div>${safe(msTxt(r.tiempo_ms))}</div></div>${checksTable(r.checks)}${checksTable(r.checks_dependencia)}</div>`;}
 async function verifyNode(k,profundo=false){if(!S.certText||!S.inspect||S.nodeRes[k]?.busy)return;const tok=S.certToken;S.nodeRes[k]=Object.assign(S.nodeRes[k]||{},{busy:true});renderChain();try{const r=await bridge('verificar_nodo',{contenido:S.certText,indice:k,profundo});if(tok!==S.certToken)return;S.nodeRes[k]=Object.assign(S.nodeRes[k]||{},{busy:false,res:r,open:true});}catch(e){if(tok!==S.certToken)return;S.nodeRes[k]=Object.assign(S.nodeRes[k]||{},{busy:false,open:true,res:{estado:'ERROR',justificacion:String(e.message||e)}});}renderChain();}
@@ -1978,7 +1983,7 @@ const aeBL=beginCertLoad;beginCertLoad=function(){AOE.node='';return aeBL();};
 const aeRR=renderResult;renderResult=function(){aeRR();const r=S.last?.r;if(r?.divisor!=null&&r.N_str!=null)$('result-box').insertAdjacentHTML('beforeend',`<button class="btn secondary mini" onclick="aeDivisor()">${safe(ae('Usar divisor en FACTOR','Use divisor in FACTOR'))}</button>`);};
 function aeDivisor(){const r=S.last?.r;if(r?.divisor==null||r.N_str==null)return;const n=r.N_str,d=String(r.divisor);setN(n);S.chan='FACTOR';S.vals['f-factor']=d;revise();renderChanSeg();updateButtons();}
 
-initEmblems();applyStatic();renderAll();
+initEmblems();applyStatic();renderAll();initRepo();
 </script>
 </body>
 </html>
