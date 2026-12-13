@@ -6,10 +6,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
+    permissions:
+      contents: write
+
     strategy:
       fail-fast: false
       matrix:
@@ -20,16 +23,21 @@ jobs:
             name: EXPERIMENT-Linux
           - os: macos-latest
             name: EXPERIMENT-macOS
+
     runs-on: ${{ matrix.os }}
+
     defaults:
       run:
         shell: bash
+
     steps:
       - name: Descargar código
         uses: actions/checkout@v4
 
       - name: Configurar Rust
-        run: rustup update stable && rustup default stable
+        run: |
+          rustup update stable
+          rustup default stable
 
       - name: Dependencias Linux
         if: runner.os == 'Linux'
@@ -47,33 +55,77 @@ jobs:
         with:
           msystem: UCRT64
           update: true
-          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gmp zip
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-gmp
+            mingw-w64-ucrt-x86_64-rust
+            zip
 
       - name: Compilar CORE
         run: |
           mkdir -p build dist
-          rustc --edition=2021 -O --crate-type=rlib --crate-name administrador_responsabilidades core/administrador_responsabilidades.rs -o build/libadministrador_responsabilidades.rlib
+
+          rustc \
+            --edition=2021 \
+            -O \
+            --crate-type=rlib \
+            --crate-name administrador_responsabilidades \
+            core/administrador_responsabilidades.rs \
+            -o build/libadministrador_responsabilidades.rlib
 
       - name: Compilar AUDITOR y T-TAC (Linux)
         if: runner.os == 'Linux'
         run: |
-          g++-14 -std=c++23 -O2 -fPIC -shared modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/libauditor.so
-          g++-14 -std=c++23 -O2 -fPIC -shared modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/libttac.so
+          CXX=g++-14 bash modules/auditor/build_native.sh
+
+          g++-14 \
+            -std=c++23 \
+            -O2 \
+            -fPIC \
+            -shared \
+            modules/T_TAC/ttac_motor.cpp \
+            -lgmpxx -lgmp \
+            -o build/libttac.so
 
       - name: Compilar AUDITOR y T-TAC (macOS)
         if: runner.os == 'macOS'
         run: |
           GMP="$(brew --prefix gmp)"
-          clang++ -std=c++23 -O2 -dynamiclib -I"$GMP/include" modules/auditor/arithmetic.cpp "$GMP/lib/libgmpxx.a" "$GMP/lib/libgmp.a" -o build/libauditor.dylib
-          clang++ -std=c++23 -O2 -dynamiclib -I"$GMP/include" modules/T_TAC/ttac_motor.cpp "$GMP/lib/libgmpxx.a" "$GMP/lib/libgmp.a" -o build/libttac.dylib
+
+          CXX=clang++ bash modules/auditor/build_native.sh
+
+          clang++ \
+            -std=c++23 \
+            -O2 \
+            -dynamiclib \
+            -I"$GMP/include" \
+            modules/T_TAC/ttac_motor.cpp \
+            "$GMP/lib/libgmpxx.a" \
+            "$GMP/lib/libgmp.a" \
+            -o build/libttac.dylib
 
       - name: Compilar AUDITOR y T-TAC (Windows)
         if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
-          g++ -std=c++23 -O2 -shared -Wl,--export-all-symbols,--out-implib,build/libauditor.dll.a modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/auditor.dll
-          g++ -std=c++23 -O2 -shared -Wl,--export-all-symbols,--out-implib,build/libttac.dll.a modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/ttac.dll
-          cp /ucrt64/bin/libgmp-*.dll /ucrt64/bin/libgmpxx-*.dll /ucrt64/bin/libstdc++-6.dll /ucrt64/bin/libgcc_s_seh-1.dll /ucrt64/bin/libwinpthread-1.dll build/
+          bash modules/auditor/build_native.sh
+
+          g++ \
+            -std=c++23 \
+            -O2 \
+            -shared \
+            -Wl,--export-all-symbols,--out-implib,build/libttac.dll.a \
+            modules/T_TAC/ttac_motor.cpp \
+            -lgmpxx -lgmp \
+            -o build/ttac.dll
+
+          cp \
+            /ucrt64/bin/libgmp-*.dll \
+            /ucrt64/bin/libgmpxx-*.dll \
+            /ucrt64/bin/libstdc++-6.dll \
+            /ucrt64/bin/libgcc_s_seh-1.dll \
+            /ucrt64/bin/libwinpthread-1.dll \
+            build/
 
       - name: Empaquetar Linux y macOS
         if: runner.os != 'Windows'
@@ -83,7 +135,8 @@ jobs:
       - name: Empaquetar Windows
         if: runner.os == 'Windows'
         shell: msys2 {0}
-        run: zip -r "dist/${{ matrix.name }}.zip" build
+        run: |
+          zip -r "dist/${{ matrix.name }}.zip" build
 
       - name: Publicar en GitHub Release
         if: github.event_name == 'release'
@@ -99,3 +152,139 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/${{ matrix.name }}.zip
           if-no-files-found: error
+          retention-days: 1
+
+  web:
+    name: Compilar EXPERIMENT WebAssembly
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Rust WebAssembly
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown
+
+      - name: Configurar Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.10'
+
+      - name: Descargar y compilar GMP para WebAssembly
+        run: |
+          set -euo pipefail
+
+          cd "$RUNNER_TEMP"
+
+          for base in \
+            https://ftp.gnu.org/gnu/gmp \
+            https://gmplib.org/download/gmp
+          do
+            if curl -fsSL --retry 3 \
+              "$base/gmp-6.3.0.tar.xz" \
+              -o gmp.tar.xz &&
+              echo "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898  gmp.tar.xz" \
+              | sha256sum -c -
+            then
+              verified=yes
+              break
+            fi
+          done
+
+          if [[ "${verified:-}" != yes ]]; then
+            echo "::error::No se pudo verificar GMP"
+            exit 1
+          fi
+
+          tar -xJf gmp.tar.xz
+          cd gmp-6.3.0
+
+          emconfigure ./configure \
+            --build="$(./config.guess)" \
+            --host=wasm32-unknown-emscripten \
+            --disable-assembly \
+            --disable-shared \
+            --enable-static \
+            --enable-cxx \
+            --prefix="$RUNNER_TEMP/gmp-wasm" \
+            ABI=32 \
+            CC=emcc \
+            CXX=em++ \
+            AR=emar \
+            RANLIB=emranlib
+
+          emmake make -j"$(nproc)"
+          emmake make install
+
+      - name: Compilar CORE, AUDITOR y T-TAC
+        run: |
+          export GMP_WASM_PREFIX="$RUNNER_TEMP/gmp-wasm"
+
+          bash run_bootstrap --web
+
+      - name: Preparar aplicación web
+        run: |
+          mkdir -p site/modules/auditor
+          mkdir -p site/modules/T_TAC
+
+          cp index.html site/
+
+          cp \
+            modules/auditor/bridge.js \
+            modules/auditor/worker.js \
+            modules/auditor/auditor_wasm.js \
+            modules/auditor/auditor_wasm.wasm \
+            modules/auditor/core_pinza.wasm \
+            site/modules/auditor/
+
+          cp \
+            modules/T_TAC/ttac_graphics.js \
+            modules/T_TAC/ttac_bridge.js \
+            modules/T_TAC/ttac_bridge.wasm \
+            site/modules/T_TAC/
+
+          touch site/.nojekyll
+
+      - name: Preparar artefacto GitHub Pages
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/
+          retention-days: 1
+
+  deploy:
+    name: Publicar EXPERIMENT
+    needs: web
+    runs-on: ubuntu-24.04
+
+    permissions:
+      pages: write
+      id-token: write
+
+    concurrency:
+      group: experiment-pages
+      cancel-in-progress: false
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Mostrar dirección de EXPERIMENT
+        env:
+          URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          echo "### [Abrir EXPERIMENT]($URL)" >> "$GITHUB_STEP_SUMMARY"
