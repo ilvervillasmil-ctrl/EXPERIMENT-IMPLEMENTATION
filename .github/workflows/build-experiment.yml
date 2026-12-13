@@ -1,0 +1,101 @@
+name: Compilar EXPERIMENT Multiplataforma
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: EXPERIMENT-Windows
+          - os: ubuntu-24.04
+            name: EXPERIMENT-Linux
+          - os: macos-latest
+            name: EXPERIMENT-macOS
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Rust
+        run: rustup update stable && rustup default stable
+
+      - name: Dependencias Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-14 libgmp-dev zip
+
+      - name: Dependencias macOS
+        if: runner.os == 'macOS'
+        run: brew install gmp
+
+      - name: Dependencias Windows
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-gmp zip
+
+      - name: Compilar CORE
+        run: |
+          mkdir -p build dist
+          rustc --edition=2021 -O --crate-type=rlib --crate-name administrador_responsabilidades core/administrador_responsabilidades.rs -o build/libadministrador_responsabilidades.rlib
+
+      - name: Compilar AUDITOR y T-TAC (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          g++-14 -std=c++23 -O2 -fPIC -shared modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/libauditor.so
+          g++-14 -std=c++23 -O2 -fPIC -shared modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/libttac.so
+
+      - name: Compilar AUDITOR y T-TAC (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          GMP="$(brew --prefix gmp)"
+          clang++ -std=c++23 -O2 -dynamiclib -I"$GMP/include" modules/auditor/arithmetic.cpp "$GMP/lib/libgmpxx.a" "$GMP/lib/libgmp.a" -o build/libauditor.dylib
+          clang++ -std=c++23 -O2 -dynamiclib -I"$GMP/include" modules/T_TAC/ttac_motor.cpp "$GMP/lib/libgmpxx.a" "$GMP/lib/libgmp.a" -o build/libttac.dylib
+
+      - name: Compilar AUDITOR y T-TAC (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          g++ -std=c++23 -O2 -shared -Wl,--export-all-symbols,--out-implib,build/libauditor.dll.a modules/auditor/arithmetic.cpp -lgmpxx -lgmp -o build/auditor.dll
+          g++ -std=c++23 -O2 -shared -Wl,--export-all-symbols,--out-implib,build/libttac.dll.a modules/T_TAC/ttac_motor.cpp -lgmpxx -lgmp -o build/ttac.dll
+          cp /ucrt64/bin/libgmp-*.dll /ucrt64/bin/libgmpxx-*.dll /ucrt64/bin/libstdc++-6.dll /ucrt64/bin/libgcc_s_seh-1.dll /ucrt64/bin/libwinpthread-1.dll build/
+
+      - name: Empaquetar Linux y macOS
+        if: runner.os != 'Windows'
+        run: |
+          zip -r "dist/${{ matrix.name }}.zip" build
+
+      - name: Empaquetar Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: zip -r "dist/${{ matrix.name }}.zip" build
+
+      - name: Publicar en GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ matrix.name }}.zip
+          fail_on_unmatched_files: true
+
+      - name: Guardar artefacto manual
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: dist/${{ matrix.name }}.zip
+          if-no-files-found: error
