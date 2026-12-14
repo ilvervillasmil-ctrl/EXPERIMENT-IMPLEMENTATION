@@ -1881,4 +1881,33 @@ mod pruebas_refinacion_quirurgica {
         assert_eq!(bits_resultado(3,20_000_000_000), Some(20_000_000_002));
         assert_eq!(bits_resultado(3,u128::MAX), None);
     }
+
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓ ABI UNIVERSAL — ÚNICA PUERTA DE ENTRADA A CORE
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+//
+// core_call es la única función que los adaptadores de cualquier módulo
+// pueden invocar. Recibe el nombre de la operación y sus argumentos,
+// ejecuta la función correspondiente de CORE y devuelve el resultado.
+//
+// Los módulos no conocen la implementación interna.
+// CORE no conoce a los módulos.
+// Solo existe esta puerta.
+//
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+use std::ffi::{CStr, CString};
+use std::os::raw::c_char;
+
+#[no_mangle]
+pub extern "C" fn core_call(name: *const c_char, args: *const c_char) -> *mut c_char {
+    // aquí llama a las funciones que ya existen en este archivo
+    // (cap_dinamica, seleccionar_segmento, administrar_continuo, etc.)
+}
+
+#[no_mangle]
+pub extern "C" fn core_free(p: *mut c_char) {
+    if !p.is_null() {
+        unsafe { let _ = CString::from_raw(p); }
+    }
+}
 }
