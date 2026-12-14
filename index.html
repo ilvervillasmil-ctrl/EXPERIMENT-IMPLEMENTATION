@@ -877,11 +877,10 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
   /* ---------- helpers de datos ---------- */
   function groupOf(n) { var q = S.R.spf[n]; return q === n ? 'P' : q; }
   function famList() { var R = S.R; return Object.keys(R.direct).map(Number).sort(function (x, y) { return x - y; }); }
-  function factorStr(n) {
-    var R = S.R, out = [], x = n;
-    while (x > 1) { var q = R.spf[x]; out.push(q); x = x / q; }
-    var c = {}; out.forEach(function (q) { c[q] = (c[q] || 0) + 1; });
-    return Object.keys(c).map(function (q) { return c[q] > 1 ? q + '^' + c[q] : q; }).join(' · ');
+  /* El motor devuelve factores y multiplicidades; aquí solo se da formato al resultado. */
+  var factorCache = new Map(), tipRequest = 0;
+  function factorStr(factors) {
+    return factors.map(function (x) { return x.exponent > 1 ? x.prime + '^' + x.exponent : String(x.prime); }).join(' · ');
   }
 
   /* ---------- mapa ---------- */
@@ -1195,7 +1194,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
     var i = rw * geo.cols + c; return i < geo.n ? i : -1;
   }
   function tip(i) {
-    var t = T(), el = $('lab-tip'); if (i < 0 || !geo || i >= geo.n) { el.textContent = selectedNumber === null ? t.tip : String(selectedNumber); return; }
+    var token = ++tipRequest, t = T(), el = $('lab-tip'); if (i < 0 || !geo || i >= geo.n) { el.textContent = selectedNumber === null ? t.tip : String(selectedNumber); return; }
     var rg = cellRange(S.R, i, geo.g, geo.fit && geo.agg, geo.P), m = rg[0];
     if (geo.agg) {
       var st = blockStats(S.R, rg[0], rg[1]), en = isEn();
@@ -1204,7 +1203,17 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
       return;
     }
     var q = S.R.spf[m];
-    el.textContent = q === m ? m + ' · ' + t.isPrime : m + ' = ' + factorStr(m) + ' · spf = ' + q + ' · ' + t.fam1 + ' q = ' + q;
+    if (q === m) { el.textContent = m + ' · ' + t.isPrime; return; }
+    var epoch = labEpoch;
+    el.textContent = m + ' · spf = ' + q + ' · ' + t.fam1 + ' q = ' + q;
+    if (!factorCache.has(m)) factorCache.set(m, window.ttacFactor(String(m)));
+    factorCache.get(m).then(function(factors){
+      if (token === tipRequest && epoch === labEpoch)
+        el.textContent = m + ' = ' + factorStr(factors) + ' · spf = ' + q + ' · ' + t.fam1 + ' q = ' + q;
+    }, function(e){
+      factorCache.delete(m);
+      if (token === tipRequest && epoch === labEpoch) el.textContent = 'Error T-TAC: ' + (e.message || e);
+    });
   }
 
   /* ---------- render ---------- */
@@ -1218,7 +1227,7 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
     if(skipCompute){if(S.R) paint();return;}
     stopLab(); var epoch=labEpoch;
     var lim=LIMITS[S.m]; if(!lim){$('lab-status').textContent='Error: límites de T-TAC no disponibles';return;} S.b=Math.min(lim.BMAX,Math.max(S.a+1,S.b));
-    S.R=null; geo=null; pageOffset=0; selectedNumber=null; primeOffset=0;
+    S.R=null; geo=null; pageOffset=0; selectedNumber=null; primeOffset=0; factorCache.clear();
     $('lab-results').style.display='none'; $('lab-cancel').disabled=false;
     $('lab-a').value=S.a; $('lab-b').value=S.b; $('lab-unit').checked=S.unit; applyLimits();
     $('lab-ao').textContent='a = '+S.a; $('lab-bo').textContent='b = '+S.b;
@@ -1258,8 +1267,8 @@ input::placeholder,textarea::placeholder{color:#5b6b82}
     var ok = R.conserv && R.caoOk, id = $('lab-ident'); id.className = 'lab-ident' + (ok ? '' : ' bad');
     var l1 = 'K_' + m + ' = b' + sup + ' − a' + sup + ' = ' + fmt(R.hi) + ' − ' + fmt(R.lo) + ' = ' + fmt(R.K);
     var l1b = 'K_' + m + ' = (b − a) × Σ = ' + (b - a) + ' × ' + fmt(capFactor);
-    var l2 = 'K_' + m + ' = O + A = ' + fmt(R.O_tc) + ' + ' + fmt(R.A) + '   ' + (R.K === R.O_tc + R.A ? '✓' : '✗');
-    var l3 = 'T-CCA · A = K_' + m + ' − O = ' + fmt(R.K) + ' − ' + fmt(R.O_tc) + ' = ' + fmt(R.A_rec) + '   ' + (R.A_rec === R.A ? '✓' : '✗');
+    var l2 = 'K_' + m + ' = O + A = ' + fmt(R.O_tc) + ' + ' + fmt(R.A) + '   ' + (R.conserv ? '✓' : '✗');
+    var l3 = 'T-CCA · A = K_' + m + ' − O = ' + fmt(R.K) + ' − ' + fmt(R.O_tc) + ' = ' + fmt(R.A_rec) + '   ' + (R.conserv ? '✓' : '✗');
     var l4 = 'T-CAO · T-POT = Möbius = Directo: ' + (R.caoOk ? '✓ ' + t.caoOk : '✗ ' + t.caoBad);
     var l5 = '<br><span style="color:var(--muted)">' + t.caoExact + ' = ' + fmt(R.A) + '</span>';
     id.innerHTML = l1 + '<br>' + l1b + '<br>' + l2 + '<br>' + l3 + '<br>' + l4 + l5;
