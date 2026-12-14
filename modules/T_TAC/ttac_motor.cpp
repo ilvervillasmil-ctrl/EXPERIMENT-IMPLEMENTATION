@@ -33,4 +33,37 @@ Integer floor_quotient(const Integer& a,const Integer& b) {
 Integer residue(const Integer& a,const Integer& b) {
     return math::mod(a,b);
 }
+Coordinate3 coordinates(const Integer& L, const Integer& B, const Integer& n) {
+    return math::coordinates(L, B, n);
+}
+Coordinate2 cube_to_torus(const Integer& B, const Coordinate3& c) {
+    return math::cube_to_torus(B, c);
+}
+Coordinate3 torus_to_cube(const Integer& B, const Coordinate2& c) {
+    return math::torus_to_cube(B, c);
+}
+Interval partition(const Integer& L, const Integer& K, const Integer& V, const Integer& j) {
+    return math::partition(L, K, V, j);
+}
+Integer partition_index(const Integer& L, const Integer& K, const Integer& V, const Integer& n) {
+    return math::partition_index(L, K, V, n);
+}
+Interval refine(const Interval& r, const Integer& subdivisions, const Integer& index) {
+    return math::refine(r, subdivisions, index);
+}
+Interval zoom_axis(const Interval& r, const Integer& G, const Integer& x) {
+    return math::zoom_axis(r, G, x);
+}
+Window3 zoom(const Window3& r, const Integer& G, const Coordinate3& point) {
+    return math::zoom(r, G, point);
+}
+Integer recover_cube(const Integer& L, const Integer& B, const Integer& k, const Coordinate3& c) {
+    return math::recover_cube(L, B, k, c);
+}
+Integer recover_torus(const Integer& L, const Integer& B, const Integer& k, const Coordinate2& c) {
+    return math::recover_torus(L, B, k, c);
+}
+bool identity_conserved(const Integer& L, const Integer& B, const Integer& n) {
+    return math::identity_conserved(L, B, n);
+}
 }
