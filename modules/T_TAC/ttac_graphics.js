@@ -174,22 +174,19 @@ const parameters=()=>({
  requested:$('tt-G').value.trim(),drawing:($('tt-draw').value||'').trim()
 });
 function resolution(v){
- // Estimate the number of distinct markers legible in this canvas from
- // its area and measured typography. Only the overview uses this estimate.
- const {width,height}=cv.getBoundingClientRect();
- const unit=ctx.measureText('0').width;
- if(!(width>0&&height>0&&unit>0))throw Error('El lienzo aún no tiene tamaño');
- const visible=Math.max(1,Math.floor(Math.cbrt(width*height/(unit*unit))));
- const logical=v.requested||String(visible);
- if(!/^[0-9]+$/.test(logical)||/^0+$/.test(logical))throw Error('G debe ser un entero positivo');
- const exact=logical.replace(/^0+/,'');
- const digits=String(visible);
- const grouped=exact.length>digits.length||(exact.length===digits.length&&exact>digits);
- // Explicit drawing resolution is independent of the logical subdivision.
- if(v.drawing&&(!/^[0-9]+$/.test(v.drawing)||/^0+$/.test(v.drawing)))throw Error('Malla visual inválida');
- const draw=v.drawing?Number(v.drawing):(grouped?visible:Number(exact));
- if(new Uint32Array([draw])[0]!==draw)throw Error('ttac_scene no admite esta malla física');
- return {logical:exact,draw,grouped:String(draw)!==exact};
+    const concesion = JSON.parse(adapter_request("cap_dinamica", JSON.stringify({
+        memoria_mb: Number($('tt-mem').value) || 0,
+        ancho: cv.getBoundingClientRect().width,
+        alto: cv.getBoundingClientRect().height,
+        solicitado: v.requested || "",
+        dibujo: v.drawing || ""
+    })));
+
+    return {
+        logical: concesion.logical,
+        draw: concesion.draw,
+        grouped: concesion.grouped
+    };
 }
 function describe(cell){
  const bounds=axes.map(k=>k+' ['+cell.window[k].lower+', '+cell.window[k].upper+')').join(' · ');
