@@ -13,6 +13,8 @@
 #include "ttac_gmp.hpp"
 #include "../auditor/mathematics.hpp"
 #include <cmath>
+#include <limits>
+namespace ex = spartaco::t_tac::execution;
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -60,8 +62,21 @@ m::Coordinate2<Z> toC2(const J& j) { return {toZ(j["u"]), toZ(j["v"])}; }
 m::Interval<Z> toIV(const J& j) { return {toZ(j["lower"]), toZ(j["upper"])}; }
 m::Extension<Z> toEX(const J& j) { return {toZ(j["cycle"]), toZ(j["residue"])}; }
 m::Rational<Z> toQ(const J& j) { return m::Rational<Z>(toZ(j["num"]), toZ(j["den"])); }
+J W3(const ex::Window3& r) {
+    return Obj{{"x",IV(r.x)},{"y",IV(r.y)},{"z",IV(r.z)}};
+}
+ex::Window3 toWindow(const J& j) {
+    return {toIV(j["x"]),toIV(j["y"]),toIV(j["z"])};
+}
+std::size_t physical_index(const Z& n) {
+    std::size_t value=0, count=0;
+    if(n<0 || mpz_sizeinbase(n.get_mpz_t(),2)>std::numeric_limits<std::size_t>::digits)
+        throw std::out_of_range("T-TAC: índice fuera de size_t");
+    mpz_export(&value,&count,1,sizeof(value),0,0,n.get_mpz_t());
+    return value;
+}
 m::ReducedState<Z> toRS(const J& j) {
-    return {static_cast<std::size_t>(toZ(j["i"]).get_ui()), toZ(j["A"]), toZ(j["B"])};
+    return {physical_index(toZ(j["i"])), toZ(j["A"]), toZ(j["B"])};
 }
 std::vector<Z> toVec(const J& j) {
     std::vector<Z> r;
@@ -115,14 +130,14 @@ struct CountingStore {
 Z repToAddress(const Z& L, const Z& B, const std::string& kind, const J& v) {
     if (kind == "address") return toZ(v);
     if (kind == "cube") return m::address<Z>(L, B, toC3(v));
-    if (kind == "torus") return m::address<Z>(L, B, m::torus_to_cube<Z>(B, toC2(v)));
+    if (kind == "torus") return m::address<Z>(L, B, ex::torus_to_cube(B, toC2(v)));
     throw std::invalid_argument("T-TAC: representación desconocida");
 }
 J repFromAddress(const Z& L, const Z& B, const std::string& kind, const Z& n) {
     if (kind == "address") return S(n);
-    auto c = m::coordinates<Z>(L, B, n);
+    auto c = ex::coordinates(L, B, n);
     if (kind == "cube") return C3(c);
-    if (kind == "torus") return C2(m::cube_to_torus<Z>(B, c));
+    if (kind == "torus") return C2(ex::cube_to_torus(B, c));
     throw std::invalid_argument("T-TAC: representación desconocida");
 }
 
@@ -145,7 +160,7 @@ const std::map<std::string, Fn>& table() {
         add("cube", 1, [](const Args& a) { return S(m::cube<Z>(a.z(0))); });
         // T-TAC-01 / 02 / 03
         add("address", 3, [](const Args& a) { return S(m::address<Z>(a.z(0), a.z(1), toC3(a.j(2)))); });
-        add("coordinates", 3, [](const Args& a) { return C3(m::coordinates<Z>(a.z(0), a.z(1), a.z(2))); });
+        add("coordinates", 3, [](const Args& a) { return C3(ex::coordinates(a.z(0), a.z(1), a.z(2))); });
         add("dimensional_capacity", 1, [](const Args& a) { auto v = a.v(0); return S(m::dimensional_capacity(seq(v))); });
         add("dimensional_address", 4, [](const Args& a) {
             auto b = a.v(2), c = a.v(3);
@@ -169,8 +184,8 @@ const std::map<std::string, Fn>& table() {
         add("central_symmetry", 3, [](const Args& a) { return S(m::central_symmetry<Z>(a.z(0), a.z(1), a.z(2))); });
         add("center", 2, [](const Args& a) { return Opt(m::center<Z>(a.z(0), a.z(1))); });
         // T-TAC-09 / 10
-        add("cube_to_torus", 2, [](const Args& a) { return C2(m::cube_to_torus<Z>(a.z(0), toC3(a.j(1)))); });
-        add("torus_to_cube", 2, [](const Args& a) { return C3(m::torus_to_cube<Z>(a.z(0), toC2(a.j(1)))); });
+        add("cube_to_torus", 2, [](const Args& a) { return C2(ex::cube_to_torus(a.z(0), toC3(a.j(1)))); });
+        add("torus_to_cube", 2, [](const Args& a) { return C3(ex::torus_to_cube(a.z(0), toC2(a.j(1)))); });
         add("orbital_closure", 2, [](const Args& a) {
             auto o = m::orbital_closure<Z>(a.z(0), a.z(1));
             return J(Obj{{"number_of_orbits", S(o.number_of_orbits)}, {"orbit_length", S(o.orbit_length)}});
@@ -207,11 +222,11 @@ const std::map<std::string, Fn>& table() {
         add("hereditary_bound", 4, [](const Args& a) { return Bo(m::hereditary_bound<Z>(a.z(0), a.z(1), a.z(2), a.z(3))); });
         add("mobius_branch", 6, [](const Args& a) {
             auto v = a.v(2);
-            return S(m::mobius_branch(a.z(0), a.z(1), seq(v), static_cast<std::size_t>(a.z(3).get_ui()), a.z(4), a.b(5)));
+            return S(m::mobius_branch(a.z(0), a.z(1), seq(v), physical_index(a.z(3)), a.z(4), a.b(5)));
         });
         add("mobius_occupation", 3, [](const Args& a) { auto v = a.v(2); return S(m::mobius_occupation(a.z(0), a.z(1), seq(v))); });
         add("reduce_state", 4, [](const Args& a) {
-            auto s = m::reduce_state<Z>(a.z(0), a.z(1), a.z(2), static_cast<std::size_t>(a.z(3).get_ui()));
+            auto s = m::reduce_state<Z>(a.z(0), a.z(1), a.z(2), physical_index(a.z(3)));
             return J(Obj{{"i", N(s.i)}, {"A", S(s.A)}, {"B", S(s.B)}});
         });
         add("structural_recurrence", 2, [](const Args& a) { auto v = a.v(0); return S(m::structural_recurrence(seq(v), toRS(a.j(1)))); });
@@ -227,9 +242,9 @@ const std::map<std::string, Fn>& table() {
         add("modular_conservation", 2, [](const Args& a) { return Bo(m::modular_conservation<Z>(a.z(0), a.z(1))); });
         add("cycle_period", 2, [](const Args& a) { return S(m::cycle_period<Z>(a.z(0), a.z(1))); });
         add("resize", 4, [](const Args& a) { return EX(m::resize<Z>(a.z(0), a.z(1), a.z(2), toEX(a.j(3)))); });
-        add("partition", 4, [](const Args& a) { return IV(m::partition<Z>(a.z(0), a.z(1), a.z(2), a.z(3))); });
-        add("partition_index", 4, [](const Args& a) { return S(m::partition_index<Z>(a.z(0), a.z(1), a.z(2), a.z(3))); });
-        add("refine", 3, [](const Args& a) { return IV(m::refine<Z>(toIV(a.j(0)), a.z(1), a.z(2))); });
+        add("partition", 4, [](const Args& a) { return IV(ex::partition(a.z(0), a.z(1), a.z(2), a.z(3))); });
+        add("partition_index", 4, [](const Args& a) { return S(ex::partition_index(a.z(0), a.z(1), a.z(2), a.z(3))); });
+        add("refine", 3, [](const Args& a) { return IV(ex::refine(toIV(a.j(0)), a.z(1), a.z(2))); });
         add("extended_geometry", 3, [](const Args& a) {
             auto g = m::extended_geometry<Z>(a.z(0), a.z(1), a.z(2));
             return J(Obj{{"cycle", S(g.cycle)}, {"cube", C3(g.cube)}, {"torus", C2(g.torus)}});
@@ -248,6 +263,15 @@ const std::map<std::string, Fn>& table() {
         add("residual_update", 2, [](const Args& a) { return Q(m::residual_update<Z>(toQ(a.j(0)), a.z(1))); });
         // T-TAC-22 (representation)
         add("compact_volume", 4, [](const Args& a) { return S(m::compact_volume<Z>(a.z(0), a.z(1), a.z(2), a.z(3))); });
+        // T-TAC-22.9. Request includes the ancestral side B.
+        add("zoom_axis", 3, [](const Args& a) {
+            return IV(ex::zoom_axis(toIV(a.j(0)),a.z(1),a.z(2)));
+        });
+        add("zoom", 4, [](const Args& a) {
+            auto r=toWindow(a.j(1));
+            m::validate_window(a.z(0),r);
+            return W3(ex::zoom(r,a.z(2),toC3(a.j(3))));
+        });
         add("normalized_center", 2, [](const Args& a) { return Q(m::normalized_center<Z>(a.z(0), a.z(1))); });
         add("virtual_center", 4, [](const Args& a) { return Q(m::virtual_center<Z>(a.z(0), a.z(1), a.z(2), a.z(3))); });
         add("normalized_address", 3, [](const Args& a) { return Q(m::normalized_address<Z>(a.z(0), a.z(1), a.z(2))); });
@@ -272,9 +296,9 @@ const std::map<std::string, Fn>& table() {
         add("transfer_lower_bound", 2, [](const Args& a) { return Q(m::transfer_lower_bound<Z>(a.z(0), toQ(a.j(1)))); });
         add("manifestation_latency", 2, [](const Args& a) { return S(m::manifestation_latency<Z>(a.z(0), a.z(1))); });
         // T-TAC-23 / 24
-        add("recover_cube", 4, [](const Args& a) { return S(m::recover_cube<Z>(a.z(0), a.z(1), a.z(2), toC3(a.j(3)))); });
-        add("recover_torus", 4, [](const Args& a) { return S(m::recover_torus<Z>(a.z(0), a.z(1), a.z(2), toC2(a.j(3)))); });
-        add("identity_conserved", 3, [](const Args& a) { return Bo(m::identity_conserved<Z>(a.z(0), a.z(1), a.z(2))); });
+        add("recover_cube", 4, [](const Args& a) { return S(ex::recover_cube(a.z(0), a.z(1), a.z(2), toC3(a.j(3)))); });
+        add("recover_torus", 4, [](const Args& a) { return S(ex::recover_torus(a.z(0), a.z(1), a.z(2), toC2(a.j(3)))); });
+        add("identity_conserved", 3, [](const Args& a) { return Bo(ex::identity_conserved(a.z(0), a.z(1), a.z(2))); });
         // T-TAC-24 with T-TAC's own bijections: kinds "address" | "cube" | "torus".
         add("relational_transport", 5, [](const Args& a) {
             const Z L = a.z(0), B = a.z(1); const std::string from = a.s(2), to = a.s(3);
@@ -380,6 +404,7 @@ extern "C" const char* ttac_lab(const char* a_s, const char* b_s, const char* m_
         lab_primes.clear();
         std::uint64_t O = 0;
         for (std::uint64_t x = lo; x < hi; ++x) {
+            if (x==1) continue;
             const std::uint64_t q0 = lab_spf[x];
             if (q0 == x) { lab_primes.push_back(static_cast<std::uint32_t>(x)); continue; }
             ++direct[q0]; ++O;
@@ -423,11 +448,12 @@ extern "C" const char* ttac_lab(const char* a_s, const char* b_s, const char* m_
         for (auto& [q, v] : ex) { Arr arr; for (auto x : v) arr.push_back(N(x)); exo[std::to_string(q)] = J(arr); }
         for (auto& [q, o] : omega) omo[std::to_string(q)] = J(Obj{{"two", N(o.two)}, {"three", N(o.three)}, {"more", N(o.more)}, {"max", N(o.max)}});
         const Z Oz(static_cast<unsigned long>(O)), A(static_cast<unsigned long>(lab_primes.size()));
-        const Z A_rec = K - O_tc;
+        const Z unit = lo==1 ? 1 : 0;
+        const Z A_rec = K - unit - O_tc;
         result = J(Obj{{"ok", J(true)}, {"a", S(a)}, {"b", S(b)}, {"m", S(mm)}, {"lo", S(loZ)}, {"hi", S(hiZ)}, {"K", S(K)},
                        {"direct", J(dir)}, {"ex", J(exo)}, {"omegaCount", J(omo)}, {"O", S(Oz)}, {"O_tc", S(O_tc)}, {"O_mob", S(O_mob)},
-                       {"A", S(A)}, {"A_rec", S(A_rec)}, {"cao", J(cao)},
-                       {"caoOk", Bo(allOk && O_tc == Oz && O_mob == Oz)}, {"conserv", Bo(K == Oz + A && A_rec == A)}}).dump();
+                       {"unit", S(unit)}, {"A", S(A)}, {"A_rec", S(A_rec)}, {"cao", J(cao)},
+                       {"caoOk", Bo(allOk && O_tc == Oz && O_mob == Oz)}, {"conserv", Bo(K == Oz + A + unit && A_rec == A)}}).dump();
     } catch (const std::exception& e) {
         result = fail(e.what());
     } catch (...) {
@@ -444,30 +470,82 @@ extern "C" const char* ttac_scene(const char* l, const char* b, const char* p, u
     try {
         Z L = toZ(J(std::string(l ? l : ""))), B = toZ(J(std::string(b ? b : ""))), P = toZ(J(std::string(p ? p : ""))), G = resolution;
         m::require(B > 0 && P >= 2 && G > 0);
-        if (G > B) G = B;
-        std::string kind = mode ? mode : "";
-        m::require(kind == "st" || kind == "mult");
-        const bool individual = G == B;
-        const unsigned g = G.get_ui();
-        std::ostringstream o; o.imbue(std::locale::classic()); o << std::setprecision(17);
-        const Z volume = B * B * B;
-        auto ratio = [](const Z& x, const Z& y) { return mpq_class(x, y).get_d(); };
-        o << "{\"ok\":true,\"volume\":\"" << volume << "\",\"G\":" << g << ",\"individual\":" << (individual ? "true" : "false") << ",\"cells\":[";
-        bool first = true;
-        for (unsigned z = 0; z < g; ++z) for (unsigned y = 0; y < g; ++y) for (unsigned x = 0; x < g; ++x) {
-            auto X = m::partition<Z>(0, B, G, Z(x)), Y = m::partition<Z>(0, B, G, Z(y)), Zr = m::partition<Z>(0, B, G, Z(z));
-            Z n = m::address<Z>(L, B, {X.lower, Y.lower, Zr.lower});
-            auto lo = m::cube_to_torus<Z>(B, {X.lower, Y.lower, Zr.lower});
-            auto hi = m::cube_to_torus<Z>(B, {X.upper - 1, Y.upper - 1, Zr.upper - 1});
-            double u = ratio(lo.u + hi.u + 1, 2 * B), v = ratio(lo.v + hi.v + 1, 2 * B * B);
-            double t = 2 * std::numbers::pi * u, f = 2 * std::numbers::pi * v, wr = 2.1 + .55 * std::cos(f);
-            int flag = 0; if (individual && kind == "mult") flag = m::multiples<Z>(P, n, n) == 1 ? 4 : 2;
-            if (!first) { o << ','; }
-            first = false;
-            o << "{\"n\":\"" << n << "\",\"c\":[" << 2 * ratio(X.lower + X.upper, 2 * B) - 1 << ',' << 2 * ratio(Y.lower + Y.upper, 2 * B) - 1 << ',' << 2 * ratio(Zr.lower + Zr.upper, 2 * B) - 1
-              << "],\"t\":[" << wr * std::cos(t) << ',' << .55 * std::sin(f) << ',' << wr * std::sin(t) << "],\"flag\":" << flag << '}';
+        // Legacy mode strings retain cycle zero and the entire cube.
+        // JSON mode also carries an exact observation window or target.
+        std::string kind=mode?mode:"";
+        Z k=0;
+        ex::Interval axis{0,B};
+        ex::Window3 r{axis,axis,axis};
+        std::optional<Z> target;
+        if(kind.starts_with("{")) {
+            const J opt=w::Reader(kind).parse();
+            kind=opt["mode"].str();
+            if(!opt["cycle"].null()) k=toZ(opt["cycle"]);
+            if(!opt["window"].null()) r=toWindow(opt["window"]);
+            if(!opt["target"].null()) target=toZ(opt["target"]);
         }
-        o << "]}"; result = o.str();
-    } catch (...) { result = "{\"ok\":false,\"error\":\"T-TAC: entrada o ejecución rechazada\"}"; }
+        m::require(k>=0 && (kind=="st" || kind=="mult"));
+        m::validate_window(B,r);
+        if(target) {
+            auto a=ex::geometry(L,B,*target);
+            k=a.cycle;
+            r=ex::zoom(r,G,a.cube);
+        }
+        const Z dx=r.x.cardinality(),dy=r.y.cardinality(),dz=r.z.cardinality();
+        const Z scale=std::max({dx,dy,dz});
+        const Z gx=std::min(G,dx),gy=std::min(G,dy),gz=std::min(G,dz);
+        const bool individual=G>=scale;
+        const Z anchor=ex::recover_cube(L,B,k,{r.x.lower,r.y.lower,r.z.lower});
+        const Z identity=target.value_or(anchor);
+        const auto hash=experiment::auditor::sha256_decimal(experiment::auditor::Z(identity));
+        Obj meta{{"ok",Bo(true)},{"window",W3(r)},{"cycle",S(k)},{"volume",S(m::cube(B))},
+                 {"G",N(std::min(G,scale).get_ui())},{"individual",Bo(individual)},
+                 {"capacity",S(m::window_capacity(r))},{"identity",S(identity)},{"sha256_N",J(hash)}};
+        if(kind=="mult"){
+            auto occ=m::window_multiples(L,B,k,r,P);
+            meta["occupied"]=S(occ.occupied);
+            meta["density"]=Q(occ.density());
+        }
+        std::ostringstream o;
+        o.imbue(std::locale::classic());
+        auto header=J(meta).dump();
+        header.pop_back();
+        o<<header<<",\"cells\":[";
+        auto ratio=[](Z a,Z b){return mpq_class(a,b).get_d();};
+        bool first=true;
+        for(unsigned z=0;z<gz.get_ui();++z)
+        for(unsigned y=0;y<gy.get_ui();++y)
+        for(unsigned x=0;x<gx.get_ui();++x){
+            ex::Window3 h{ex::refine(r.x,gx,x),ex::refine(r.y,gy,y),ex::refine(r.z,gz,z)};
+            const auto& X=h.x;const auto& Y=h.y;const auto& T=h.z;
+            ex::Coordinate3 point{X.lower,Y.lower,T.lower};
+            Z n=ex::recover_cube(L,B,k,point);
+            auto lo=ex::cube_to_torus(B,point);
+            auto hi=ex::cube_to_torus(B,{X.upper-1,Y.upper-1,T.upper-1});
+            Obj cell{{"n",S(n)},{"window",W3(h)},{"capacity",S(m::window_capacity(h))},
+                     {"torus",C2(lo)}};
+            int flag=0; double intensity=0;
+            if(kind=="mult"){
+                auto occ=m::window_multiples(L,B,k,h,P);
+                cell["occupied"]=S(occ.occupied);
+                cell["density"]=Q(occ.density());
+                intensity=ratio(occ.occupied,occ.capacity);
+                flag=occ.occupied==0?2:(occ.capacity==occ.occupied?4:3);
+            }
+            if(!first)o<<',';
+            first=false;
+            auto row=J(cell).dump();row.pop_back();
+            auto center=[&](const ex::Interval& a,const ex::Interval& base){
+                return ratio(a.lower+a.upper-base.lower-base.upper,scale);
+            };
+            double u=ratio(lo.u+hi.u+1,2*B), v=ratio(lo.v+hi.v+1,2*B*B);
+            double t=2*std::numbers::pi*u,f=2*std::numbers::pi*v,wr=2.1+.55*std::cos(f);
+            o<<row<<std::setprecision(17)<<",\"c\":["<<center(X,r.x)<<','<<center(Y,r.y)<<','<<center(T,r.z)
+             <<"],\"t\":["<<wr*std::cos(t)<<','<<.55*std::sin(f)<<','<<wr*std::sin(t)
+             <<"],\"intensity\":"<<intensity<<",\"flag\":"<<flag<<"}";
+        }
+        o<<"]}";result=o.str();
+    } catch(const std::exception& e){ result=fail(e.what()); }
+      catch(...){ result=fail("T-TAC: escena rechazada"); }
     return result.c_str();
 }
