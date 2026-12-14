@@ -12,6 +12,7 @@
 //   auditor_call(method,input)   -> defined in modules/auditor/arithmetic.cpp
 #include "ttac_gmp.hpp"
 #include "../auditor/mathematics.hpp"
+#include "../../core/AARC_adapter.hpp"
 #include <cmath>
 #include <limits>
 namespace ex = spartaco::t_tac::execution;
@@ -330,10 +331,10 @@ const std::map<std::string, Fn>& table() {
         add("lab_limits", 1, [](const Args& a) {
             const Z mm = a.z(0);
             m::require(mm >= 1);
-            Z lo = 1, hi = Z(4294967295u);
+            Z lo = 1, hi = Z(std::numeric_limits<std::uint32_t>::max());
             while (lo < hi) {
                 Z mid = (lo + hi + 1) / 2;
-                if (m::power<Z>(mid, mm) <= Z(4294967295u)) lo = mid; else hi = mid - 1;
+                if (m::power<Z>(mid, mm) <= Z(std::numeric_limits<std::uint32_t>::max())) lo = mid; else hi = mid - 1;
             }
             return J(Obj{{"AMAX", S(lo - 1)}, {"BMAX", S(lo)}});
         });
@@ -362,7 +363,26 @@ extern "C" const char* ttac_functions() {
     return result.c_str();
 }
 
+// Coupling integrity only: T-TAC does not run decoupled from CORE (fail closed). CORE does
+// not authorize or veto any mathematical operation; it administers how the work executes.
+static bool coupled() {
+    try {
+        return w::Reader(adapter_request("acoplamiento", "{}")).parse()["estado"].str() == "ACOPLADO";
+    } catch (...) {
+        return false;
+    }
+}
+static const char* denied() {
+    static thread_local std::string result;
+    result = fail("T-TAC: acoplamiento con CORE roto");
+    return result.c_str();
+}
+static const char* call_run(const char* name, const char* args_json);
 extern "C" const char* ttac_call(const char* name, const char* args_json) {
+    if (!coupled()) return denied();
+    return call_run(name, args_json);
+}
+static const char* call_run(const char* name, const char* args_json) {
     static thread_local std::string result;
     try {
         auto it = table().find(name ? name : "");
@@ -383,13 +403,18 @@ extern "C" const char* ttac_call(const char* name, const char* args_json) {
 namespace {
 std::vector<std::uint32_t> lab_spf, lab_primes;
 }
+static const char* lab_run(const char* a_s, const char* b_s, const char* m_s);
 extern "C" const char* ttac_lab(const char* a_s, const char* b_s, const char* m_s) {
+    if (!coupled()) return denied();
+    return lab_run(a_s, b_s, m_s);
+}
+static const char* lab_run(const char* a_s, const char* b_s, const char* m_s) {
     static thread_local std::string result;
     try {
         Z a = toZ(J(std::string(a_s ? a_s : ""))), b = toZ(J(std::string(b_s ? b_s : ""))), mm = toZ(J(std::string(m_s ? m_s : "")));
         m::require(a >= 1 && b > a && mm >= 1);
         const Z loZ = m::power<Z>(a, mm), hiZ = m::power<Z>(b, mm);
-        m::require(hiZ <= Z(4294967295u));
+        m::require(hiZ <= Z(std::numeric_limits<std::uint32_t>::max()));
         const std::uint64_t lo = loZ.get_ui(), hi = hiZ.get_ui();
         lab_spf.assign(hi, 0);
         for (std::uint64_t i = 2; i < hi; ++i)
@@ -464,27 +489,87 @@ extern "C" const char* ttac_lab(const char* a_s, const char* b_s, const char* m_
 extern "C" const void* ttac_lab_ptr(int which) { return which == 0 ? static_cast<const void*>(lab_spf.data()) : static_cast<const void*>(lab_primes.data()); }
 extern "C" unsigned long ttac_lab_len(int which) { return which == 0 ? lab_spf.size() : lab_primes.size(); }
 
+// ── CORE: the only door is the universal adapter. T-TAC declares its own demand. ──
+
+static const char* scene_run(const char* l, const char* b, const char* p, unsigned resolution, const char* mode);
+// Reserve the CAS state and consolidation separately from visual transport.
+// Streaming mode does not allocate a B-wide index or a sieve base.
+extern "C" const char* ttac_cell_demand(const char* l,const char* b,const char* p,const char* mode) {
+    static thread_local std::string result;
+    try {
+        if(!coupled())throw std::runtime_error("T-TAC: CORE sin respuesta");
+        Z L=toZ(J(std::string(l?l:""))),B=toZ(J(std::string(b?b:"")));
+        m::require(B>0);
+        (void)p;(void)mode;
+        struct Accumulators {double mult,fam,pr,co;};
+        constexpr size_t state=sizeof(Accumulators);
+        // Budget for the wire record and its parsed form, independent of S and J.
+        // Numeric text grows with the actual GMP operands.
+        const Z upper=L+m::cube(B);
+        const auto digits=std::max(L.get_str().size(),upper.get_str().size());
+        // Address, bounds, capacity, toroidal coordinates, count, rational density.
+        struct ExactFields {
+            J address, xlo, xhi, ylo, yhi, zlo, zhi, capacity, u, v, occupied, num, den;
+        };
+        struct VisualFields {double cube[3],torus[3],intensity; int flag;};
+        constexpr auto fields=sizeof(ExactFields)/sizeof(J);
+        const size_t record=sizeof(Obj)+sizeof(ExactFields)+fields*digits+sizeof(VisualFields);
+        const size_t transport=record+record; // Worker and page
+        result=J(Obj{{"ok",Bo(true)},{"estado",N(state)},{"copia",N(state)},
+            {"bytes_celda",N(state+state+transport)},{"bytes_fijo",N(0)},
+            {"dimension",S(B)}}).dump();
+    }catch(const std::exception& e){result=fail(e.what());}
+    return result.c_str();
+}
+extern "C" const char* ttac_core(const char* op, const char* demand) {
+    static thread_local std::string result;
+    try {
+        result = adapter_request(op ? op : "", demand ? demand : "");
+    } catch (const std::exception& e) {
+        result = fail(e.what());
+    } catch (...) {
+        result = fail("T-TAC: CORE no respondió");
+    }
+    return result.c_str();
+}
+
 // ── Scene (existing contract). Graphic projection stays a rendering concern. ──
 extern "C" const char* ttac_scene(const char* l, const char* b, const char* p, unsigned resolution, const char* mode) {
+    if (!coupled()) return denied();
+    return scene_run(l, b, p, resolution, mode);
+}
+static const char* scene_run(const char* l, const char* b, const char* p, unsigned resolution, const char* mode) {
     static thread_local std::string result;
     try {
         Z L = toZ(J(std::string(l ? l : ""))), B = toZ(J(std::string(b ? b : ""))), P = toZ(J(std::string(p ? p : ""))), G = resolution;
-        m::require(B > 0 && P >= 2 && G > 0);
+        m::require(B > 0 && G > 0);
         // Legacy mode strings retain cycle zero and the entire cube.
         // JSON mode also carries an exact observation window or target.
         std::string kind=mode?mode:"";
-        Z k=0;
+        Z k=0,level=3;
         ex::Interval axis{0,B};
         ex::Window3 r{axis,axis,axis};
-        std::optional<Z> target;
+        std::optional<Z> target,focus;
         if(kind.starts_with("{")) {
             const J opt=w::Reader(kind).parse();
             kind=opt["mode"].str();
+            if(kind=="co"&&!opt["j"].null())level=toZ(opt["j"]);
             if(!opt["cycle"].null()) k=toZ(opt["cycle"]);
             if(!opt["window"].null()) r=toWindow(opt["window"]);
             if(!opt["target"].null()) target=toZ(opt["target"]);
+            if(!opt["focus"].null()) focus=toZ(opt["focus"]);
         }
-        m::require(k>=0 && (kind=="st" || kind=="mult"));
+        m::require(k>=0);
+        m::require(kind=="st"||kind=="mult"||kind=="fam"||kind=="co"||kind=="pr");
+        if(kind=="mult" || kind=="fam")m::require(P>=2);
+        auto prime=[](const Z& n){return experiment::auditor::incidencia_pinza(experiment::auditor::Z(n));};
+        std::vector<Z> previous;
+        if(kind=="fam" || kind=="co"){
+            if(kind=="fam" && !prime(P))throw std::invalid_argument("La familia requiere p primo");
+            m::require(level>=1);
+            for(Z q=2;kind=="fam"?q<P:Z(previous.size())<level;++q)
+                if(prime(q))previous.push_back(q);
+        }
         m::validate_window(B,r);
         if(target) {
             auto a=ex::geometry(L,B,*target);
@@ -496,21 +581,21 @@ extern "C" const char* ttac_scene(const char* l, const char* b, const char* p, u
         const Z gx=std::min(G,dx),gy=std::min(G,dy),gz=std::min(G,dz);
         const bool individual=G>=scale;
         const Z anchor=ex::recover_cube(L,B,k,{r.x.lower,r.y.lower,r.z.lower});
-        const Z identity=target.value_or(anchor);
+        if(focus){
+            const auto geo=ex::geometry(L,B,*focus);
+            const auto inside=[](const auto& a,const Z& n){return a.lower<=n && n<a.upper;};
+            m::require(geo.cycle==k && inside(r.x,geo.cube.x) &&
+                       inside(r.y,geo.cube.y) && inside(r.z,geo.cube.z));
+        }
+        const Z identity=focus.value_or(target.value_or(anchor));
         const auto hash=experiment::auditor::sha256_decimal(experiment::auditor::Z(identity));
         Obj meta{{"ok",Bo(true)},{"window",W3(r)},{"cycle",S(k)},{"volume",S(m::cube(B))},
                  {"G",N(std::min(G,scale).get_ui())},{"individual",Bo(individual)},
                  {"capacity",S(m::window_capacity(r))},{"identity",S(identity)},{"sha256_N",J(hash)}};
-        if(kind=="mult"){
-            auto occ=m::window_multiples(L,B,k,r,P);
-            meta["occupied"]=S(occ.occupied);
-            meta["density"]=Q(occ.density());
-        }
+        Z total=0;
         std::ostringstream o;
         o.imbue(std::locale::classic());
-        auto header=J(meta).dump();
-        header.pop_back();
-        o<<header<<",\"cells\":[";
+        o<<"{\"cells\":[";
         auto ratio=[](Z a,Z b){return mpq_class(a,b).get_d();};
         bool first=true;
         for(unsigned z=0;z<gz.get_ui();++z)
@@ -525,8 +610,9 @@ extern "C" const char* ttac_scene(const char* l, const char* b, const char* p, u
             Obj cell{{"n",S(n)},{"window",W3(h)},{"capacity",S(m::window_capacity(h))},
                      {"torus",C2(lo)}};
             int flag=0; double intensity=0;
-            if(kind=="mult"){
-                auto occ=m::window_multiples(L,B,k,h,P);
+            if(kind!="st"){
+                auto occ=m::window_incidence<Z>(L,B,k,h,kind,P,previous,prime);
+                total+=occ.occupied;
                 cell["occupied"]=S(occ.occupied);
                 cell["density"]=Q(occ.density());
                 intensity=ratio(occ.occupied,occ.capacity);
@@ -544,7 +630,12 @@ extern "C" const char* ttac_scene(const char* l, const char* b, const char* p, u
              <<"],\"t\":["<<wr*std::cos(t)<<','<<.55*std::sin(f)<<','<<wr*std::sin(t)
              <<"],\"intensity\":"<<intensity<<",\"flag\":"<<flag<<"}";
         }
-        o<<"]}";result=o.str();
+        if(kind!="st"){
+            m::Occupation<Z> aggregate{total,m::window_capacity(r)};
+            meta["occupied"]=S(total);
+            meta["density"]=Q(aggregate.density());
+        }
+        o<<"],"<<J(meta).dump().substr(1);result=o.str();
     } catch(const std::exception& e){ result=fail(e.what()); }
       catch(...){ result=fail("T-TAC: escena rechazada"); }
     return result.c_str();

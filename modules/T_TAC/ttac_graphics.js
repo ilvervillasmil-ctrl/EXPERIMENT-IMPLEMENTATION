@@ -64,6 +64,8 @@
 if(typeof document==='undefined'){
  let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_bridge.js');ready=createTTAC({locateFile: name => new URL(name, self.location.href).href}).catch(error=>{ready=null;throw error;});} const m=await ready;
   if(d.call){const f=m.cwrap('ttac_call','string',['string','string']); self.postMessage({id:d.id,output:f(d.call.fn,JSON.stringify(d.call.args))}); return;}
+  if(d.cellBytes){const f=m.cwrap('ttac_cell_demand','string',['string','string','string','string']); const q=d.cellBytes; self.postMessage({id:d.id,output:f(q.L,q.B,q.p,q.mode)}); return;}
+  if(d.core){const f=m.cwrap('ttac_core','string',['string','string']); self.postMessage({id:d.id,output:f(d.core.op,d.core.demand)}); return;}
   if(d.lab){const f=m.cwrap('ttac_lab','string',['string','string','string']); const out=f(d.lab.a,d.lab.b,d.lab.m); const ok=JSON.parse(out).ok; const view=w=>{const p=m._ttac_lab_ptr(w)>>>2,n=m._ttac_lab_len(w); return m.HEAPU32.slice(p,p+n);}; const spf=ok?view(0):null, primes=ok?view(1):null; self.postMessage({id:d.id,output:out,spf,primes},ok?[spf.buffer,primes.buffer]:[]); return;}
   const f=m.cwrap('ttac_scene','string',['string','string','string','number','string']); self.postMessage({id:d.id,result:JSON.parse(f(d.L,d.B,d.p,d.G,d.mode))});}catch(e){self.postMessage({id:d.id,result:{ok:false,error:String(e)}});}};
 }else (function(){'use strict';
@@ -108,7 +110,7 @@ const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,serial=0,f
       '<div class="tt-sub"><button type="button" data-st="geo" class="active">' + Lg('Geometría', 'Geometry') + '</button><button type="button" data-st="teo">' + Lg('Teoremas', 'Theorems') + '</button><button type="button" data-st="exp">' + Lg('Experimentos', 'Experiments') + '</button></div>' +
       '<div id="tt-geo">' +
       '<div class="tt-grid">' +
-      '<label class="tt-f">L <input id="tt-L" value="1"></label><label class="tt-f">B <button type="button" class="btn secondary mini" id="tt-Bm" title="B − 1">−</button><input id="tt-B" value="7" style="width:90px"><button type="button" class="btn secondary mini" id="tt-Bp" title="B + 1">+</button> <span class="tt-dim" id="tt-B3"></span></label><label class="tt-f">' + Lg('Representación', 'Representation') + ' <select id="tt-rep"><option value="ind">' + Lg('individual por píxeles (adaptativa)', 'individual by pixels (adaptive)') + '</option><option value="den">' + Lg('densidad regional (opción)', 'regional density (option)') + '</option></select></label><label class="tt-f">' + Lg('Presupuesto de memoria MB (0 = automático)', 'Memory budget MB (0 = automatic)') + ' <input id="tt-mem" type="number" min="0" value="0" style="width:80px"></label><label class="tt-f">' + Lg('Presupuesto de proceso ms/fotograma (Canvas 2D)', 'Processing budget ms/frame (Canvas 2D)') + ' <input id="tt-fms" type="number" min="10" value="250" style="width:80px"></label><label class="tt-f">' + Lg('Primo p', 'Prime p') + ' <input id="tt-p" value="7"></label>' +
+      '<label class="tt-f">L <input id="tt-L" value="1"></label><label class="tt-f">B <button type="button" class="btn secondary mini" id="tt-Bm" title="B − 1">−</button><input id="tt-B" value="7" style="width:90px"><button type="button" class="btn secondary mini" id="tt-Bp" title="B + 1">+</button> <span class="tt-dim" id="tt-B3"></span></label><label class="tt-f">' + Lg('Representación', 'Representation') + ' <select id="tt-rep"><option value="ind">' + Lg('individual por píxeles (adaptativa)', 'individual by pixels (adaptive)') + '</option><option value="den">' + Lg('densidad regional (opción)', 'regional density (option)') + '</option></select></label><label class="tt-f">' + Lg('Presupuesto de memoria MB (0 = automático)', 'Memory budget MB (0 = automatic)') + ' <input id="tt-mem" type="number" min="0" value="0" style="width:80px"></label><label class="tt-f">' + Lg('Presupuesto de proceso ms/fotograma (Canvas 2D)', 'Processing budget ms/frame (Canvas 2D)') + ' <input id="tt-fms" type="number" min="0" placeholder="Auto" style="width:80px"></label><label class="tt-f">' + Lg('Primo p', 'Prime p') + ' <input id="tt-p" value="7"></label>' +
       '<label class="tt-f">' + Lg('Columnas toroide', 'Torus columns') + ' <input id="tt-Ct" type="number" min="2" value="40"></label><label class="tt-f">' + Lg('Primos generadores', 'Generator primes') + ' <input id="tt-Ng" type="number" min="1" value="300"></label>' +
       '<label class="tt-f">' + Lg('Nivel primorial j', 'Primorial level j') + ' <input id="tt-j" type="number" min="1" value="3"></label></div>' +
       '<div class="tt-grid"><label class="tt-f">' + Lg('Modalidad', 'Mode') + ' <select id="tt-mode"><option value="st">' + Lg('estructura', 'structure') + '</option><option value="mult" selected>' + Lg('múltiplos de p', 'multiples of p') + '</option><option value="fam">' + Lg('familia T-PART de p', 'T-PART family of p') + '</option><option value="pr">' + Lg('primos conocidos', 'known primes') + '</option><option value="co">' + Lg('residuos coprimos con P_j', 'residues coprime to P_j') + '</option></select></label>' +
@@ -170,23 +172,48 @@ const equalWindow=(a,b)=>axes.every(k=>a[k].lower===b[k].lower&&a[k].upper===b[k
 const snapshot=r=>({window:r.window,cycle:r.cycle,focus:r.focus});
 const parameters=()=>({
  L:$('tt-L').value.trim(),B:$('tt-B').value.trim(),
- p:$('tt-p').value.trim(),mode:$('tt-mode').value,
+ j:$('tt-j').value.trim(),p:$('tt-p').value.trim(),mode:$('tt-mode').value,
  requested:$('tt-G').value.trim(),drawing:($('tt-draw').value||'').trim()
 });
-function resolution(v){
-    const concesion = JSON.parse(adapter_request("cap_dinamica", JSON.stringify({
-        memoria_mb: Number($('tt-mem').value) || 0,
-        ancho: cv.getBoundingClientRect().width,
-        alto: cv.getBoundingClientRect().height,
-        solicitado: v.requested || "",
-        dibujo: v.drawing || ""
-    })));
-
-    return {
-        logical: concesion.logical,
-        draw: concesion.draw,
-        grouped: concesion.grouped
-    };
+// CORE grants the resolution. T-TAC declares its own per-region demand (bytes of its
+// region record) and the platform declares the canvas pixel size. Nothing is decided here.
+async function adapter_request(op,demand){
+    return out(await rpc({core:{op,demand:JSON.stringify(demand)}}));
+}
+// Report physical observations. CORE alone computes the available share.
+// A successful reservation estimates contiguous virtual space, not free RAM.
+let observedBytes;
+function memoryObservation(){
+    if(observedBytes)return observedBytes;
+    const gb=globalThis.navigator?.deviceMemory;
+    if(gb>0)return observedBytes=String(Math.floor(gb*2**30));
+    let previous=0;
+    for(let n=2**20;Number.isSafeInteger(n);n*=2){
+        try{new ArrayBuffer(n);previous=n;}
+        catch(e){if(e instanceof RangeError)break;throw e;}
+    }
+    if(!previous)throw Error('No se pudo medir memoria. Indica el presupuesto en MB.');
+    return observedBytes=String(previous);
+}
+async function resolution(v){
+    if(!v.L||!v.B)throw Error('Faltan L o B');
+    const rect=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;
+    // Demand declared by T-TAC (its own scene) and by the platform (the real device pixels).
+    const own=out(await rpc({cellBytes:{L:v.L,B:v.B,p:['mult','fam'].includes(v.mode)?v.p:'2',mode:JSON.stringify({mode:v.mode})}}));
+    if(!own.ok)throw Error(own.error);
+    const budget=$('tt-mem').value.trim()||'0';
+    const concesion=await adapter_request("cap_dinamica",{
+        memoria_mb:budget,memoria_total:/^0+$/.test(budget)?memoryObservation():'',dimension:own.dimension,
+        ancho:String(Math.round(rect.width*dpr)),
+        alto:String(Math.round(rect.height*dpr)),
+        bytes_pixel:String(ctx.createImageData(1,1).data.length),
+        bytes_celda:String(own.bytes_celda),
+        bytes_fijo:String(own.bytes_fijo),
+        solicitado:v.requested||"",
+        dibujo:v.drawing||""
+    });
+    if(concesion.estado!=='CONCEDIDA')throw Error('CORE: '+(concesion.motivo||concesion.estado));
+    return {logical:concesion.logical,draw:Number(concesion.draw),grouped:concesion.grouped};
 }
 function describe(cell){
  const bounds=axes.map(k=>k+' ['+cell.window[k].lower+', '+cell.window[k].upper+')').join(' · ');
@@ -214,7 +241,7 @@ function display(r,grid){
  $('tt-err').textContent='';
  $('tt-B3').textContent=r.volume;
  $('tt-status').textContent='C++/GMP · k='+r.cycle+' · '+r.cells.length+' regiones · '+r.capacity+' enteros'+
- (r.density?' · '+r.occupied+' múltiplos · ρ='+r.density.num+'/'+r.density.den:'');
+ (r.density?' · '+r.occupied+' '+({mult:'múltiplos',fam:'miembros de familia',co:'coprimos',pr:'primos'})[r.mode]+' · ρ='+r.density.num+'/'+r.density.den:'');
  $('tt-rstat').textContent='G='+grid.logical+' · malla visible='+r.G+
  (grid.grouped?' · vista agrupada, G exacta al localizar':'');
  $('tt-info').textContent=(r.focus?'Objetivo='+r.focus+' · ':'')+'N='+r.identity+' · SHA-256 '+r.sha256_N;
@@ -228,8 +255,8 @@ async function readScene(v,grid,state){
  if(!v.L||!v.B)throw Error('Faltan L o B');
  if(v.mode==='mult'&&!v.p)throw Error('Falta el divisor');
  // Structure never uses the divisor. The legacy ABI still validates P>=2.
- const p=v.mode==='st'?'2':v.p;
- const d=await rpc({L:v.L,B:v.B,p,G:grid.draw,mode:JSON.stringify({mode:v.mode,window:box,cycle})});
+ const p=['mult','fam'].includes(v.mode)?v.p:'2';
+ const d=await rpc({L:v.L,B:v.B,p,G:grid.draw,mode:JSON.stringify({mode:v.mode,j:v.j,window:box,cycle,focus:state.focus})});
  const r=d.result;
  if(!r?.ok)throw Error(r?.error||'Respuesta incompleta');
  if(box&&!equalWindow(box,r.window))throw Error('Ventana distinta de la solicitada');
@@ -242,7 +269,7 @@ async function navigate(action,detail){
  const token=++serial,v=parameters(),old=scene;
  let trail=path.slice();
  try{
-  const grid=resolution(v);
+  const grid=await resolution(v);
   let state=old?snapshot(old):{};
   $('tt-err').textContent='Calculando en C++…';
   if(action==='root'){state={};trail=[];}
@@ -283,17 +310,17 @@ async function navigate(action,detail){
    trail[trail.length-1]={...link,child:siblings};
    state={window:siblings,cycle:link.parent.cycle};
   }
-  if(old&&action==='refresh'&&old.mode===v.mode&&old.divisor===v.p&&old.grid.draw===grid.draw){
+  if(old&&action==='refresh'&&old.mode===v.mode&&old.divisor===v.p&&old.level===v.j&&old.grid.draw===grid.draw){
    old.grid=grid;old.inputG=v.requested;old.inputDraw=v.drawing;display(old,grid);return;
   }
   const r=await readScene(v,grid,state);
   if(token!==serial)return;
-  r.grid=grid;r.divisor=v.p;r.inputG=v.requested;r.inputDraw=v.drawing;
+  r.grid=grid;r.level=v.j;r.divisor=v.p;r.inputG=v.requested;r.inputDraw=v.drawing;
   path=trail;display(r,grid);
  }catch(e){
   if(token===serial){
    if(old&&action==='refresh'){
-    $('tt-mode').value=old.mode;$('tt-p').value=old.divisor;$('tt-G').value=old.inputG;$('tt-draw').value=old.inputDraw;
+    $('tt-j').value=old.level;$('tt-mode').value=old.mode;$('tt-p').value=old.divisor;$('tt-G').value=old.inputG;$('tt-draw').value=old.inputDraw;
    }
    showError(e);
   }
@@ -334,7 +361,7 @@ function enter(cell){
 
 function init(){if(!build())return;const st=document.createElement('style');st.textContent=CSS;document.head.append(st);cv=$('tt-cv');ctx=cv.getContext('2d');const original=window.showTab;window.showTab=function(v){if(v==='tor'){for(const x of ['audit','chain','about','lab']){$('view-'+x)?.classList.add('hidden');$('tab-'+x)?.classList.remove('active');}$('view-tor').classList.remove('hidden');$('tab-tor').classList.add('active');if(!scene)recompute();request();}else{$('view-tor').classList.add('hidden');$('tab-tor').classList.remove('active');original?.(v);}};
 for(const id of ['tt-L','tt-B'])$(id).addEventListener('change',recompute);
-for(const id of ['tt-p','tt-G','tt-draw','tt-mode'])$(id).addEventListener('change',()=>navigate('refresh'));
+for(const id of ['tt-p','tt-j','tt-mem','tt-G','tt-draw','tt-mode'])$(id).addEventListener('change',()=>navigate('refresh'));
 $('tt-back').onclick=()=>navigate('back');
 $('tt-prev').onclick=()=>navigate('sibling',-1);
 $('tt-next').onclick=()=>navigate('sibling',1);
@@ -407,15 +434,15 @@ cv.onclick=e=>{
  const r=cv.getBoundingClientRect();
  return enter(hit(e.clientX-r.left,e.clientY-r.top));
 };
-window.addEventListener('resize',()=>{if(scene&&!$('tt-draw').value.trim())navigate('refresh');else request();});
+window.addEventListener('resize',()=>{if(scene)navigate('refresh');else request();});
 $('tt-notes').textContent=Lg(
- 'Toca una región para entrar. Rueda sobre una región para explorar, Mayús + rueda para la cámara. G vacía usa la vista. Toroide local distribuye muestras por orden de u y v. Anterior y Siguiente recorren el orden de enumeración.',
- 'Tap a region to enter. Wheel over a region to explore, Shift + wheel for the camera. Empty G adapts to the view. Local torus ranks samples by u and v. Previous and Next follow enumeration order.'
+ 'Toca una región para entrar. Rueda sobre una región para explorar, Mayús + rueda para la cámara. G vacía usa la capacidad calculada por CORE. Toroide local distribuye muestras por orden de u y v. Anterior y Siguiente recorren el orden de enumeración.',
+ 'Tap a region to enter. Wheel over a region to explore, Shift + wheel for the camera. Empty G uses the capacity computed by CORE. Local torus ranks samples by u and v. Previous and Next follow enumeration order.'
 );
 // Keep unsupported controls visible and explain missing contracts on use.
 const unavailable=()=>showError(Error(Lg('Esta operación carece de conexión gráfica con el motor actual.','No graphics binding for this operation in this build.')));
 for(const el of $('view-tor').querySelectorAll('input,select,button')){
- if(el.oninput||el.onchange||el.onclick||['tt-L','tt-B','tt-p','tt-mode','tt-G','tt-draw','tt-go'].includes(el.id))continue;
+ if(el.oninput||el.onchange||el.onclick||['tt-L','tt-B','tt-p','tt-j','tt-mem','tt-mode','tt-G','tt-draw','tt-go'].includes(el.id))continue;
  el.addEventListener(el.tagName==='BUTTON'?'click':'change',unavailable);
 }
 }

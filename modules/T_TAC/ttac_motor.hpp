@@ -35,6 +35,7 @@
 // ··────────────────────────────────────────────────────────────────────··
 #pragma once
 
+#include <string>
 #include <algorithm>
 #include <array>
 #include <concepts>
@@ -2919,5 +2920,53 @@ template<class State,class Transform> bool representational_equivalence(const St
 // ··────────────────────────────────────────────────────────────────────··
 template<class State,class Encoder,class Decoder> bool encoding_conservation(const State& state,Encoder encode,Decoder decode) {
     return std::invoke(decode,std::invoke(encode,state))==state;
+}
+// Exact regional incidence. Base primes are provided by AUDITOR.
+// Inclusion-exclusion operates on the original window, never its bounding interval.
+template<class Z>
+Z window_residual(Z L,Z B,Z k,const Window3<Z>& r,Z divisor,
+                  std::span<const Z> primes) {
+    auto sum=[&](auto&& self,Z d,std::size_t first)->Z {
+        Z count=window_multiples<Z>(L,B,k,r,d).occupied;
+        if(count==0) return 0;
+        for(auto i=first;i<primes.size();++i)
+            count-=self(self,Z(d*primes[i]),i+1);
+        return count;
+    };
+    return sum(sum,divisor,0);
+}
+
+template<class Z, class IsPrime>
+Occupation<Z> window_incidence(Z L,Z B,Z k,const Window3<Z>& r,
+    const std::string& mode,Z p,std::span<const Z> previous,IsPrime prime) {
+    validate_window(B,r);
+    if(mode=="mult") return window_multiples<Z>(L,B,k,r,p);
+    const Z volume=window_capacity(r);
+    if(mode=="co")return {window_residual<Z>(L,B,k,r,1,previous),volume};
+    require(mode=="fam" || mode=="pr");
+    const Z origin=L+k*cube(B);
+    if(mode=="fam" && origin>=1){
+        // Among positive multiples of p with no smaller prime divisor,
+        // only p itself is below p².
+        Z total=window_residual<Z>(L,B,k,r,p,previous);
+        if(p>=origin && p<origin+cube(B)){
+            auto c=extended_geometry<Z>(L,B,p).cube;
+            auto inside=[](const auto& a,const Z& v){return a.lower<=v && v<a.upper;};
+            if(inside(r.x,c.x)&&inside(r.y,c.y)&&inside(r.z,c.z))--total;
+        }
+        return {total,volume};
+    }
+    Z total=0;
+    for(Z z=r.z.lower;z<r.z.upper;++z)
+        for(Z y=r.y.lower;y<r.y.upper;++y){
+            Z n=address<Z>(origin,B,{r.x.lower,y,z});
+            const Z end=n+r.x.cardinality();
+            if(mode=="fam"){
+                if(end>p*p)total+=family_occupation<Z>(p,std::max(n,Z(p*p)),Z(end-1),previous);
+            } else {
+                for(n=std::max(n,Z(2));n<end;++n) if(prime(n))++total;
+            }
+        }
+    return {total,volume};
 }
 } // namespace spartaco::t_tac::ttac_motor
