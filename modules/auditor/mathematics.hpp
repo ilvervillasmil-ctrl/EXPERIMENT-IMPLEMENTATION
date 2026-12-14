@@ -1067,5 +1067,7 @@ Evidencia via_certificado_tana(const Z&,const Json&);
 ResultadoAuditor combinar(const Z&,std::vector<Evidencia>,string motor="");
 ResultadoAuditor auditar(const Json&);
 string ejecutar(const string& metodo,const string& entrada);
+bool incidencia_pinza(const Z& n);
+string ejecutar_administrado(const string& metodo,const string& entrada);
 }
 extern "C" const char* auditor_call(const char* metodo,const char* entrada);

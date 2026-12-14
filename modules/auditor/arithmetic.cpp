@@ -1,6 +1,7 @@
 // EXPERIMENT IMPLEMENTATION — SPARTACO / AUDITOR DESCARTE
 // Layer 02 — concrete instruments / instrumentos concretos.
 #include "arithmetic.hpp"
+#include "../../core/AARC_adapter.hpp"
 #include <algorithm>
 #include <iterator>
 #include "mathematics.hpp"
@@ -234,15 +235,23 @@ static thread_local std::optional<PinzaCursor> saved_pinza;
     return 0;
 #endif
 }
-// The pinza is the auditor's own authority: it takes every remaining odd candidate.
-// The 64-bit counter only bounds one slice; the cursor is unbounded and the loop in
-// pinza_exacta continues until the interval [3,root] is covered or a divisor appears.
+// CORE partitions the physical counter. Only AUDITOR advances the exact cursor.
 static uint64_t grant(const PinzaCursor& s){
     const Z remaining=floor_div(s.root-s.next,2)+1;
-    if(remaining>=Z(UINT64_MAX))return UINT64_MAX;
-    uint64_t pending=0;
-    mpz_export(&pending,nullptr,1,sizeof pending,0,0,remaining.native().get_mpz_t());
-    return pending;
+    const Z batch=std::min(remaining,Z(UINT64_MAX));
+    Object demand{{"pendiente",dec(batch)}};
+    demand["observados"]=std::to_string(s.observed);
+    demand["duracion_ns"]=std::to_string(s.elapsed);
+    demand["intervalo_ns"]=std::to_string(host_interval());
+    const auto raw=adapter_request("segmento",Json(demand).dump());
+    const auto reply=wire::Reader(raw).parse();
+    if(reply["estado"].str()=="SUSPENDIDA")return 0;
+    if(reply["estado"].str()!="SEGMENTO")throw std::runtime_error("CORE: segmento inválido");
+    Z n=entero_estricto(reply["cantidad"]);
+    if(n<=0 || n>batch)throw std::runtime_error("CORE: segmento fuera de demanda");
+    uint64_t count=0;
+    mpz_export(&count,nullptr,1,sizeof count,0,0,n.native().get_mpz_t());
+    return count;
 }
 // The physical counter is bounded. The mathematical cursor is not.
 static Z run_slice(PinzaCursor& s,uint64_t count){
@@ -276,6 +285,10 @@ static Z pinza_exacta(const Z& n,const Z& root){
         if(d!=0)return d;
     }
     return 0;
+}
+
+bool incidencia_pinza(const Z& n){
+    return n>=2 && pinza_exacta(n,isqrt(n))==0;
 }
 
 Json verificar_numero_manual(const Json& input){
@@ -746,14 +759,24 @@ string ejecutar(const string& method,const string& input){
         return Json(Object{{"estado","ERROR_EJECUCION"},{"error",e.what()}}).dump();
     }
 }
+// Única ruta de ejecución del AUDITOR (WebAssembly, nativo y --bridge). CORE administra
+// cómo se ejecuta; no decide qué es matemáticamente válido. Si el acoplamiento con CORE
+// no existe, no se ejecuta (falla cerrado): el resultado sería de un sistema desacoplado.
+string ejecutar_administrado(const string& metodo,const string& entrada){
+    string respuesta;
+    bool acoplado=false;
+    try{
+        respuesta=adapter_request("acoplamiento","{}");
+        acoplado=wire::Reader(respuesta).parse()["estado"].str()=="ACOPLADO";
+    }catch(const std::exception&){respuesta=R"({"estado":"SIN_RESPUESTA"})";}
+    if(acoplado)return ejecutar(metodo,entrada);
+    return Json(Object{{"estado","ERROR_ACOPLAMIENTO"},{"operacion",metodo},{"respuesta_core",respuesta}}).dump();
+}
 }
 extern "C" const char* auditor_call(const char* method,const char* input){
     static thread_local std::string result;
     try{
-        // AARC administra antes de ejecutar
-        adapter_request("administrar", input ? input : "");
-        result=experiment::auditor::ejecutar(method?method:"",input?input:"");
+        result=experiment::auditor::ejecutar_administrado(method?method:"",input?input:"");
         return result.c_str();
     }catch(...){return R"({"estado":"ERROR_EJECUCION"})";}
-}
 }
