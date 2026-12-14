@@ -173,7 +173,7 @@ jobs:
         run: |
           rustup update stable
           rustup default stable
-          rustup target add wasm32-unknown-unknown
+          rustup target add wasm32-unknown-emscripten
 
       - name: Configurar Emscripten
         uses: mymindstorm/setup-emsdk@v14
@@ -226,13 +226,30 @@ jobs:
           emmake make -j"$(nproc)"
           emmake make install
 
+      - name: Compilar CORE para el mismo destino Emscripten
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          rustc --edition=2021 -O -C panic=abort \
+            --target wasm32-unknown-emscripten \
+            --crate-name administrador_responsabilidades --crate-type staticlib \
+            core/administrador_responsabilidades.rs -o build/libcore_wasm.a
+          test -s build/libcore_wasm.a
+
       - name: Compilar AUDITOR, T-TAC y certificados
         run: |
+          set -euo pipefail
           export GMP_WASM_PREFIX="$RUNNER_TEMP/gmp-wasm"
+          export CORE_WASM_LIB="$PWD/build/libcore_wasm.a"
+          test -s "$CORE_WASM_LIB"
 
           bash modules/auditor/build_wasm.sh
           bash modules/T_TAC/build_wasm.sh
           bash modules/certificates/build_wasm.sh
+          test -s modules/auditor/auditor_wasm.js
+          test -s modules/auditor/auditor_wasm.wasm
+          test -s modules/T_TAC/ttac_bridge.js
+          test -s modules/T_TAC/ttac_bridge.wasm
 
       - name: Preparar aplicación web
         run: |
