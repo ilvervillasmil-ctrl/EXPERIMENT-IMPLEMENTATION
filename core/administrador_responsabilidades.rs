@@ -1881,27 +1881,193 @@ mod pruebas_refinacion_quirurgica {
         assert_eq!(bits_resultado(3,20_000_000_000), Some(20_000_000_002));
         assert_eq!(bits_resultado(3,u128::MAX), None);
     }
+}
 
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 // ▓ ABI UNIVERSAL — ÚNICA PUERTA DE ENTRADA A CORE
 // ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
 //
-// core_call es la única función que los adaptadores de cualquier módulo
-// pueden invocar. Recibe el nombre de la operación y sus argumentos,
-// ejecuta la función correspondiente de CORE y devuelve el resultado.
+// core_call es la única función que el adaptador universal (core/AARC_adapter.hpp)
+// invoca. Recibe el nombre de la operación y su demanda (objeto JSON plano: cada
+// valor es una cadena decimal o un booleano), ejecuta la función de CORE que
+// corresponde y devuelve un objeto JSON con "estado".
 //
-// Los módulos no conocen la implementación interna.
-// CORE no conoce a los módulos.
-// Solo existe esta puerta.
-//
-// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+//   acoplamiento  Integridad del acoplamiento módulo ↔ CORE. NO autoriza operaciones
+//                 matemáticas: CORE administra cómo se ejecuta el cálculo (memoria,
+//                 recursos, segmentación, continuidad); el motor matemático decide su resultado.
+//                 Respuesta: {"estado":"ACOPLADO"}
+//   cap_dinamica  La malla física depende de la demanda y de la memoria.
+//                 La dimensión y G lógica se transportan en decimal.
+//   segmento      T-CCAC-04. El cursor exacto permanece en el consumidor.
+//                 Capacidad cero suspende el tramo, sin dictamen matemático.
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 
+fn campos_planos(texto: &str) -> Option<BTreeMap<String, String>> {
+    let b: Vec<char> = texto.chars().collect();
+    let mut i = 0usize;
+    let saltar = |i: &mut usize| while *i < b.len() && b[*i].is_whitespace() { *i += 1; };
+    saltar(&mut i);
+    if b.get(i) != Some(&'{') { return None; }
+    i += 1;
+    let mut campos = BTreeMap::new();
+    loop {
+        saltar(&mut i);
+        match b.get(i) {
+            Some('}') => {
+                i += 1;
+                saltar(&mut i);
+                return (i==b.len()).then_some(campos);
+            }
+            Some(',') if !campos.is_empty() => {
+                i += 1;
+                saltar(&mut i);
+                if b.get(i)!=Some(&'"') {return None;}
+            }
+            Some('"') if campos.is_empty() => {}
+            _ => return None,
+        }
+        let leer_cadena = |i: &mut usize| -> Option<String> {
+            *i += 1;
+            let mut s = String::new();
+            while *i < b.len() && b[*i] != '"' {
+                if b[*i] == '\\' { *i += 1; }
+                s.push(*b.get(*i)?);
+                *i += 1;
+            }
+            if *i >= b.len() { return None; }
+            *i += 1;
+            Some(s)
+        };
+        let clave = leer_cadena(&mut i)?;
+        saltar(&mut i);
+        if b.get(i) != Some(&':') { return None; }
+        i += 1;
+        saltar(&mut i);
+        let valor = if b.get(i) == Some(&'"') {
+            leer_cadena(&mut i)?
+        } else {
+            let inicio = i;
+            while i < b.len() && !matches!(b[i], ',' | '}') && !b[i].is_whitespace() { i += 1; }
+            b[inicio..i].iter().collect()
+        };
+        if campos.insert(clave, valor).is_some() {return None;}
+    }
+}
+
+fn campo_u128(c: &BTreeMap<String, String>, clave: &str) -> Result<u128, String> {
+    c.get(clave)
+        .ok_or_else(|| format!("falta {clave}"))?
+        .parse::<u128>()
+        .map_err(|_| format!("{clave} no es un entero exacto"))
+}
+
+fn campo_opcional_u128(c: &BTreeMap<String, String>, clave: &str) -> Result<Option<u128>, String> {
+    match c.get(clave).map(|s| s.as_str()) {
+        None | Some("") => Ok(None),
+        Some(s) => s.parse::<u128>().map(Some).map_err(|_| format!("{clave} no es un entero exacto")),
+    }
+}
+
+fn texto_json(s: &str) -> String {
+    let mut o = String::from("\"");
+    for ch in s.chars() {
+        match ch { '"' => o.push_str("\\\""), '\\' => o.push_str("\\\\"), '\n' => o.push_str("\\n"), c => o.push(c) }
+    }
+    o.push('"');
+    o
+}
+
+fn denegada(motivo: &str) -> String {
+    format!("{{\"estado\":\"DENEGADA\",\"motivo\":{}}}", texto_json(motivo))
+}
+
+// Integridad del acoplamiento: CORE responde y está enlazado. No autoriza ni veta
+// ninguna operación matemática; solo administra cómo se ejecuta el cálculo.
+fn op_acoplamiento(_c: &BTreeMap<String, String>) -> Result<String, String> {
+    Ok("{\"estado\":\"ACOPLADO\"}".to_string())
+}
+
+// Decimal identifiers never enter the physical resource counters.
+fn magnitud_decimal<'a>(s: &'a str) -> Result<&'a str,String> {
+    if !s.bytes().all(|b| b.is_ascii_digit()) {return Err("magnitud inválida".into());}
+    let n=s.trim_start_matches('0');
+    if n.is_empty() {return Err("magnitud nula".into());}
+    Ok(n)
+}
+
+// T-CCAC-04. One physical batch. The caller owns its arbitrary-precision cursor.
+fn op_segmento(c:&BTreeMap<String,String>)->Result<String,String>{
+    let pending=campo_u128(c,"pendiente")?;
+    let limit=campo_opcional_u128(c,"capacidad")?.unwrap_or(pending);
+    let mut available=limit.min(pending);
+    // Calibrate on a single indivisible operation. A host interval schedules
+    // batches only, it never ends a proof or prescribes a time budget.
+    if let Some(samples)=campo_opcional_u128(c,"observados")? {
+        let elapsed=campo_u128(c,"duracion_ns")?;
+        let interval=campo_u128(c,"intervalo_ns")?;
+        let rate=if samples==0 {1} else if elapsed==0 || interval==0 {
+            samples.saturating_mul(2)
+        } else {
+            (interval.saturating_mul(samples)/elapsed).max(1)
+        };
+        available=available.min(rate);
+    }
+    if let Some(bytes)=campo_opcional_u128(c,"memoria")? {
+        let fixed=campo_u128(c,"fijo")?;
+        let unit=campo_u128(c,"unidad")?;
+        let caps=[("memoria".into(),bytes)].into_iter().collect();
+        let demand=[("memoria".into(),DemandaLineal{fijo:fixed,por_unidad:unit})].into_iter().collect();
+        available=cap_dinamica(&caps,&demand,available);
+    }
+    let count=if available==0 {0} else {
+        segmentos(&Dominio::nuevo(0,pending)?,available).next().ok_or("segmento vacío")?.magnitud()
+    };
+    let state=if count==0 {"SUSPENDIDA"} else {"SEGMENTO"};
+    Ok(format!(r#"{{"estado":"{state}","cantidad":"{count}"}}"#))
+}
+
+fn op_cap_dinamica(c:&BTreeMap<String,String>)->Result<String,String>{
+    let mb=campo_u128(c,"memoria_mb")?;
+    let memory=if mb==0 {campo_u128(c,"memoria_total")?/8}
+        else {mb.checked_mul(1<<20).ok_or("memoria fuera de representación")?};
+    let canvas=memoria_buffers(campo_u128(c,"ancho")?,campo_u128(c,"alto")?,
+        campo_u128(c,"bytes_pixel")?,1).ok_or("búfer fuera de representación")?;
+    let unit=campo_u128(c,"bytes_celda")?;
+    if unit==0 {return Err("demanda por región nula".into());}
+    let fixed=canvas.checked_add(campo_u128(c,"bytes_fijo")?).ok_or("demanda fuera de representación")?;
+    let caps=[("memoria".into(),memory)].into_iter().collect();
+    let demand=[("memoria".into(),DemandaLineal{fijo:fixed,por_unidad:unit})].into_iter().collect();
+    let max_cells=cap_dinamica(&caps,&demand,u128::MAX);
+    let physical=busqueda_binaria_magnitud(u32::MAX as u128,|g| g.pow(3)<=max_cells);
+    if physical==0 {return Ok(r#"{"estado":"SUSPENDIDA","motivo":"memoria insuficiente para una región"}"#.into());}
+    let optional=|key:&str| c.get(key).filter(|s|!s.is_empty()).map(|s|magnitud_decimal(s)).transpose();
+    let dim=optional("dimension")?.ok_or("falta dimensión")?;
+    let auto=physical.min(dim.parse().unwrap_or(u128::MAX)).to_string();
+    let logical=optional("solicitado")?.unwrap_or(&auto);
+    let draw=physical.min(dim.parse().unwrap_or(u128::MAX))
+        .min(logical.parse().unwrap_or(u128::MAX))
+        .min(optional("dibujo")?.and_then(|d|d.parse().ok()).unwrap_or(u128::MAX));
+    let grouped=logical!=draw.to_string();
+    Ok(format!(r#"{{"estado":"CONCEDIDA","logical":"{logical}","draw":"{draw}","grouped":{grouped},"memoria":"{memory}"}}"#))
+}
+
+pub fn core_despachar(nombre: &str, args: &str) -> String {
+    let campos = match campos_planos(args) { Some(c) => c, None => return denegada("demanda mal formada") };
+    let r = match nombre {
+        "acoplamiento" => op_acoplamiento(&campos),
+        "segmento" => op_segmento(&campos),
+        "cap_dinamica" => op_cap_dinamica(&campos),
+        _ => Err("operación desconocida".to_string()),
+    };
+    r.unwrap_or_else(|motivo| denegada(&motivo))
+}
+
 #[no_mangle]
 pub extern "C" fn core_call(name: *const c_char, args: *const c_char) -> *mut c_char {
-    // aquí llama a las funciones que ya existen en este archivo
-    // (cap_dinamica, seleccionar_segmento, administrar_continuo, etc.)
+    if name.is_null() || args.is_null() { return std::ptr::null_mut(); }
+    let (n, a) = unsafe { (CStr::from_ptr(name).to_string_lossy(), CStr::from_ptr(args).to_string_lossy()) };
+    match CString::new(core_despachar(&n, &a)) { Ok(s) => s.into_raw(), Err(_) => std::ptr::null_mut() }
 }
 
 #[no_mangle]
@@ -1909,5 +2075,4 @@ pub extern "C" fn core_free(p: *mut c_char) {
     if !p.is_null() {
         unsafe { let _ = CString::from_raw(p); }
     }
-}
 }
