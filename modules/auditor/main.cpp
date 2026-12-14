@@ -9,7 +9,7 @@ int main(int argc,char** argv){
         while(std::getline(std::cin,line)){
             try{
                 auto req=wire::Reader(line).parse();
-                std::cout<<ejecutar(req["method"].str(),req["input"].str())<<std::endl;
+                std::cout<<ejecutar_administrado(req["method"].str(),req["input"].str())<<std::endl;
             }catch(const std::exception&){
                 std::cout<<R"({"estado":"ERROR_EJECUCION"})"<<std::endl;
             }
@@ -24,10 +24,10 @@ int main(int argc,char** argv){
     else if(std::string(argv[1])!="--metodo")return 2;
     std::istream& in=argc==2?file:std::cin;
     std::string request(std::istreambuf_iterator<char>(in),{});
-    auto result=experiment::auditor::ejecutar(argc==2?"verificar_json":argv[2],request);
+    auto result=experiment::auditor::ejecutar_administrado(argc==2?"verificar_json":argv[2],request);
     std::cout<<result<<'\n';
     auto j=experiment::auditor::wire::Reader(result).parse();
     if(j["estado"].str()=="OPERACION_SUSPENDIDA")return 3;
-    if(j["estado"].str()=="ERROR_EJECUCION"||j["estado"].str()=="ENTRADA_INVALIDA")return 2;
+    if(j["estado"].str()=="ERROR_EJECUCION"||j["estado"].str()=="ERROR_ACOPLAMIENTO"||j["estado"].str()=="ENTRADA_INVALIDA")return 2;
     return !j["primo_certificado"].null()&&!j["primo_certificado"].yes();
 }
