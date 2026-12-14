@@ -750,7 +750,10 @@ string ejecutar(const string& method,const string& input){
 extern "C" const char* auditor_call(const char* method,const char* input){
     static thread_local std::string result;
     try{
+        // AARC administra antes de ejecutar
+        adapter_request("administrar", input ? input : "");
         result=experiment::auditor::ejecutar(method?method:"",input?input:"");
         return result.c_str();
     }catch(...){return R"({"estado":"ERROR_EJECUCION"})";}
+}
 }
