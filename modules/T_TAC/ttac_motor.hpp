@@ -2437,6 +2437,60 @@ struct Occupation {
     }
 };
 
+// T-TAC-22.9. Coordinates always refer to the original cube.
+template<class Z> void validate_window(Z B, const Window3<Z>& r) {
+    for (const auto* i : {&r.x,&r.y,&r.z})
+        require(i->lower>=0 && i->lower<i->upper && i->upper<=B);
+}
+
+template<class Z> Z window_capacity(const Window3<Z>& r) {
+    return r.x.cardinality()*r.y.cardinality()*r.z.cardinality();
+}
+
+// Sum floor((a*i+b)/m), 0 <= i < n. Euclidean reduction, including b < 0.
+template<class Z> Z affine_floor_sum(Z n,Z m,Z a,Z b) {
+    require(n>=0 && m>0 && a>=0);
+    Z total=0;
+    while(n>0) {
+        total+=(n*(n-1)/2)*(a/m)+n*floor_div(b,m);
+        a%=m;
+        b=mod(b,m);
+        Z next=a*n+b;
+        if(next<m) break;
+        n=next/m;
+        b=next%m;
+        std::swap(a,m);
+    }
+    return total;
+}
+
+// Each row starts at s and contains [s,s+width). Sum over rows
+// without enumerating each integer. Outer planes repeat modulo p.
+template<class Z>
+Occupation<Z> window_multiples(Z L,Z B,Z k,const Window3<Z>& r,Z p) {
+    validate_window(B,r);
+    require(p>0 && k>=0);
+    const Z start=address<Z>(Z(L+k*cube(B)),B,{r.x.lower,r.y.lower,r.z.lower});
+    const Z width=r.x.cardinality(), capacity=window_capacity(r);
+    if (width%p==0) return {Z(capacity/p),capacity};
+    Z rows=r.y.cardinality(), planes=r.z.cardinality(), a=B, b=B*B;
+    Z period=p/gcd<Z>(b,p), alt=p/gcd<Z>(a,p);
+    if(std::min(rows,alt)<std::min(planes,period)) {
+        std::swap(rows,planes);
+        std::swap(a,b);
+        period=alt;
+    }
+    const Z cycles=planes/period, extra=planes%period;
+    Z occupied=0;
+    for(Z i=0;i<std::min(planes,period);++i) {
+        Z base=start+b*i-1;
+        Z count=affine_floor_sum<Z>(rows,p,a,Z(base+width))
+               -affine_floor_sum<Z>(rows,p,a,base);
+        occupied+=count*(cycles+(i<extra?1:0));
+    }
+    return {occupied,capacity};
+}
+
 // Premisa: las regiones son disjuntas.
 // ··────────────────────────────────────────────────────────────────────··
 // • consolidate
