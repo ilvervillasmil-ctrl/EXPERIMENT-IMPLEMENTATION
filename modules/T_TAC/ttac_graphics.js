@@ -1,9 +1,68 @@
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+// ▓  UIS–TANA–OMEGA / SPARTACO — T-TAC
+// ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓
+//
+// RESOURCE:             T-TAC GRAPHICAL REPRESENTATION AND NAVIGATION
+// Author:               Ilver Villasmil
+// Container module:     T_TAC
+// File:                 modules/T_TAC/ttac_graphics.js
+// Language:             JavaScript
+// Runtime:              Browser main thread and dedicated Web Worker
+// ··────────────────────────────────────────────────────────────────────··
+// • GOVERNING PRINCIPLE
+// ··────────────────────────────────────────────────────────────────────··
+//
+// Arithmetic identity is independent of physical resolution (T-TAC-22.6).
+// Refinement selects a region of the original cube (T-TAC-22.9).
+// The camera may change how a point appears. Its position on the screen
+// never determines its integer identity, absolute coordinates or cycle.
+//
+// ··────────────────────────────────────────────────────────────────────··
+// • FUNCTION
+// ··────────────────────────────────────────────────────────────────────··
+//
+// Connect user interaction to the compiled T-TAC engine. Request exact
+// geometry, partitions and arithmetic results through the existing bridge.
+// Render cubic and toroidal views on Canvas 2D. Retain window bounds and
+// cycle information for navigation. Discard obsolete scene responses.
+//
+// ··────────────────────────────────────────────────────────────────────··
+// • DESIGN DECISION
+// ··────────────────────────────────────────────────────────────────────··
+//
+// Keep logical subdivision G separate from the physical drawing grid.
+// The local torus orders samples by exact u and v labels. Its spacing
+// represents sample order, not distance on the original torus.
+// Use decimal strings for arbitrary-precision values across the bridge.
+// Use floating point for visual projection and camera transformations.
+//
+// ··────────────────────────────────────────────────────────────────────··
+// • AUTHORITY AND SCOPE
+// ··────────────────────────────────────────────────────────────────────··
+//
+// T-TAC owns arithmetic identities, spatial mappings and occupancy.
+// AUDITOR owns primality verdicts and certificate verification.
+// CORE owns computational resource policy. This file manages browser
+// interaction and rendering. It does not grant execution budgets,
+// certify integers or infer mathematical results from pixels or colors.
+// A failed request is an execution error, never an arithmetic verdict.
+//
+// ··────────────────────────────────────────────────────────────────────··
+// • EXECUTION CONTRACT
+// ··────────────────────────────────────────────────────────────────────··
+//
+// Main thread: window.ttacCall(name, args) and window.ttacLab(a, b, m).
+// Worker: load ttac_bridge.js and instantiate ttac_bridge.wasm.
+// Bridge calls: ttac_call, ttac_scene, ttac_lab and its buffer accessors.
+// Runtime support depends on the exports of the deployed module.
+// ··────────────────────────────────────────────────────────────────────··
+
 /* T-TAC: original controls and camera, native mathematical scene.
    Page-level API (mathematics lives in C++/GMP, never here):
      window.ttacCall(name,args)  -> Promise of the result of the real T-TAC function
      window.ttacLab(a,b,m)       -> Promise of the Laboratorio domain computed by T-TAC */
 if(typeof document==='undefined'){
- let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_bridge.js');ready=createTTAC({locateFile: name => new URL(name, self.location.href).href});} const m=await ready;
+ let ready; self.onmessage=async ({data:d})=>{try{if(!ready){importScripts('ttac_bridge.js');ready=createTTAC({locateFile: name => new URL(name, self.location.href).href}).catch(error=>{ready=null;throw error;});} const m=await ready;
   if(d.call){const f=m.cwrap('ttac_call','string',['string','string']); self.postMessage({id:d.id,output:f(d.call.fn,JSON.stringify(d.call.args))}); return;}
   if(d.lab){const f=m.cwrap('ttac_lab','string',['string','string','string']); const out=f(d.lab.a,d.lab.b,d.lab.m); const ok=JSON.parse(out).ok; const view=w=>{const p=m._ttac_lab_ptr(w)>>>2,n=m._ttac_lab_len(w); return m.HEAPU32.slice(p,p+n);}; const spf=ok?view(0):null, primes=ok?view(1):null; self.postMessage({id:d.id,output:out,spf,primes},ok?[spf.buffer,primes.buffer]:[]); return;}
   const f=m.cwrap('ttac_scene','string',['string','string','string','number','string']); self.postMessage({id:d.id,result:JSON.parse(f(d.L,d.B,d.p,d.G,d.mode))});}catch(e){self.postMessage({id:d.id,result:{ok:false,error:String(e)}});}};
@@ -19,19 +78,24 @@ function getWorker(){
  return sharedWorker;
 }
 function rpc(message){return new Promise((resolve,reject)=>{const id='r'+(++rpcSeq);pending.set(id,{resolve,reject});try{getWorker().postMessage({id,...message});}catch(e){pending.delete(id);reject(e);}});}
+// BigInt is serialized as decimal text. Never round an identity through Number.
+function decimalJSON(key,value){
+ if(typeof value==='bigint')return value.toString();
+ return value;
+}
 const out=d=>{if(d.output==null)throw new Error(d.result&&d.result.error||'T-TAC: sin respuesta');return JSON.parse(d.output);};
 function checkTransport(value){
  if(typeof value==='number'&&!Number.isSafeInteger(value))
   throw Error('T-TAC: envía los enteros grandes como cadenas decimales');
  if(value&&typeof value==='object')Object.values(value).forEach(checkTransport);
 }
-window.ttacCall=async(fn,args)=>{checkTransport(args);const r=out(await rpc({call:{fn,args}}));if(!r.ok)throw new Error(r.error);return r.result;};
+window.ttacCall=async(fn,args)=>{checkTransport(args);const r=out(await rpc({call:{fn,args:JSON.parse(JSON.stringify(args,decimalJSON))}}));if(!r.ok)throw new Error(r.error);return r.result;};
 // Exact results travel as decimal strings; they become JS numbers here only to be painted.
 function labShape(r,spf,primes){const N=Number,o={unit:N(r.unit),a:N(r.a),b:N(r.b),m:N(r.m),lo:N(r.lo),hi:N(r.hi),K:N(r.K),O:N(r.O),O_tc:N(r.O_tc),O_mob:N(r.O_mob),A:N(r.A),A_rec:N(r.A_rec),caoOk:r.caoOk,conserv:r.conserv,spf,primes:Array.from(primes),direct:r.direct,ex:r.ex,omegaCount:r.omegaCount};o.cao=r.cao.map(x=>({q:x.q,q2:N(x.q2),L:N(x.L),U:N(x.U),tc:N(x.tc),mob:N(x.mob),dir:x.dir,terms:x.terms,ok:x.ok,maxOmBound:x.maxOmBound,omActual:x.omActual}));return o;}
 window.ttacLab=async(a,b,m)=>{const d=await rpc({lab:{a,b,m}});const r=out(d);if(!r.ok)throw new Error(r.error);return labShape(r,d.spf,d.primes);};
 window.__ttacLabShape=labShape;
 const $=id=>document.getElementById(id), Lg=(es,en)=>document.documentElement.lang==='en'?en:es;
-const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,serial=0,frame=0,cv,ctx,playing=false,last=0;
+const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,serial=0,frame=0,cv,ctx;
   var built = false, subtab = 'geo';
   function sl(id, lab, min, max, step, val) { return '<label class="tt-f">' + lab + ' <input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><output id="' + id + '-o"></output></label>'; }
   function ck(id, lab, on) { return '<label class="tt-c"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '>' + lab + '</label>'; }
@@ -59,8 +123,8 @@ const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,serial=0,f
       '<div class="tt-row"><b>' + Lg('Certificados', 'Certificates') + '</b><button type="button" class="btn secondary mini" id="tt-csa">' + Lg('Sincronizar dominio (automático)', 'Sync domain (automatic)') + '</button>' + ck('tt-csa-on', Lg('mantener sincronizado', 'keep in sync'), false) + '<button type="button" class="btn secondary mini" id="tt-csn">' + Lg('Sincronizar n seleccionado (individual)', 'Sync selected n (individual)') + '</button><span id="tt-css" class="tt-dim"></span></div>' +
       '<div class="tt-row tt-anim"><button type="button" class="btn secondary mini" id="tt-play">⏸</button><button type="button" class="btn secondary mini" id="tt-rev">⇄</button><button type="button" class="btn secondary mini" id="tt-step">+5°</button><button type="button" class="btn secondary mini" id="tt-reset">' + Lg('Restablecer vista', 'Reset view') + '</button>' +
       sl('tt-speed', Lg('Velocidad °/s', 'Speed °/s'), 0, 180, 1, 20) + sl('tt-ratio', Lg('Toroide/cubo', 'Torus/cube'), -3, 3, 0.1, 1.6) + ck('tt-sync', Lg('sincronizar', 'sync'), true) + '<span class="tt-dim"><span id="tt-angle">0°</span> · <span id="tt-raf"></span></span></div>' +
-      '<div class="tt-grid">' + sl('tt-rx', 'X°', -180, 180, 1, -22) + sl('tt-ry', 'Y°', -180, 180, 1, 35) + sl('tt-rz', 'Z°', -180, 180, 1, 0) + '<label class="tt-f">Zoom <input type="range" id="tt-zoom" min="0.2" max="8" step="0.05" value="0.8"></label></div>' +
-      '<div class="tt-row"><label>G <input id="tt-G" type="number" min="2" value="7" style="width:5em"></label><button type="button" id="tt-back" disabled>Volver</button><button type="button" id="tt-prev">Anterior</button><button type="button" id="tt-next">Siguiente</button></div>' +
+      '<div class="tt-grid">' + sl('tt-rx', 'X°', -180, 180, 1, -22) + sl('tt-ry', 'Y°', -180, 180, 1, 35) + sl('tt-rz', 'Z°', -180, 180, 1, 0) + '<label class="tt-f">Zoom <input type="number" id="tt-zoom" step="any" value="0.8"></label></div>' +
+      '<div class="tt-row"><label>G <input id="tt-G" inputmode="numeric" placeholder="Auto" style="width:8em"></label><label>Malla visual <input id="tt-draw" inputmode="numeric" placeholder="Auto" style="width:6em"></label><button type="button" id="tt-back" disabled>Volver</button><button type="button" id="tt-prev">Anterior</button><button type="button" id="tt-next">Siguiente</button><label><input type="checkbox" id="tt-local" checked> Toroide local</label></div>' +
       '<div class="tt-row"><label class="tt-f">' + Lg('Ir a n', 'Go to n') + ' <input id="tt-go" placeholder="37, 1000003" style="width:200px"></label><button type="button" class="btn secondary mini" id="tt-gob">' + Lg('Ir', 'Go') + '</button><button type="button" class="btn secondary mini" id="tt-focc" title="' + Lg('acercar y centrar el cubo en n', 'zoom and centre the cube on n') + '">⌖ ' + Lg('cubo', 'cube') + '</button><button type="button" class="btn secondary mini" id="tt-foct" title="' + Lg('acercar y centrar el toroide en n', 'zoom and centre the torus on n') + '">⌖ ' + Lg('toroide', 'torus') + '</button><span id="tt-err" class="tt-warn"></span></div>' +
       '<div class="tt-row"><label class="tt-f">' + Lg('Renderizador', 'Renderer') + ' <select id="tt-rend"><option value="canvas">Canvas 2D</option><option value="gl">WebGL2 (' + Lg('instanciado', 'instanced') + ')</option></select></label><span class="tt-dim" id="tt-rendmsg">Canvas 2D</span></div>' +
       '<div style="position:relative;width:100%;height:540px"><canvas id="tt-gl" style="position:absolute;left:0;top:0;width:100%;height:100%;display:none;background:#050d1a;border-radius:8px"></canvas><canvas id="tt-cv" style="position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;background:#050d1a;border:1px solid rgba(34,211,238,.25);border-radius:8px;display:block" tabindex="0"></canvas>' +
@@ -94,92 +158,269 @@ const V={rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0}; let W=0,H=0,scene=null,serial=0,f
     var X = m[0] * x + m[1] * y + m[2] * z, Y = m[3] * x + m[4] * y + m[5] * z, Z = m[6] * x + m[7] * y + m[8] * z, f = Math.min(W, H) * 0.34 * V.zoom * DIST / (DIST + Z + 0.0001); return [W / 2 + V.px + X * f, H / 2 + V.py - Y * f, Z, f]; }
 
 function draw(){frame=0;if(!cv||$('view-tor').classList.contains('hidden'))return;const rect=cv.getBoundingClientRect(),dpr=devicePixelRatio||1;W=rect.width;H=rect.height;if(!W||!H)return;if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);if(!scene)return;
-const mat=rotMat(0),items=[],both=$('tt-cube').checked&&$('tt-tor').checked;for(const cell of scene.cells){for(const [key,enabled,offset] of [['c',$('tt-cube').checked,both?-W*.23:0],['t',$('tt-tor').checked,both?W*.23:0]]){if(!enabled)continue;const a=cell[key],q=P3(mat,a[0],a[1],a[2]);items.push({x:q[0]+offset,y:q[1],z:q[2],size:Math.max(1,Math.min(18,q[3]*.65/scene.G)),cell});}}
+const mat=rotMat(0),items=[],both=$('tt-cube').checked&&$('tt-tor').checked;for(const cell of scene.cells){for(const [key,enabled,offset] of [['c',$('tt-cube').checked,both?-W*.23:0],['t',$('tt-tor').checked,both?W*.23:0]]){if(!enabled)continue;const a=key==='t' && $('tt-local').checked ? cell.localView : cell[key],q=P3(mat,a[0],a[1],a[2]);items.push({x:q[0]+offset,y:q[1],z:q[2],size:q[3]*.65/scene.G,cell});}}
 items.sort((a,b)=>b.z-a.z);ctx.globalAlpha=Number($('tt-alpha').value);for(const a of items){ctx.fillStyle=a.cell.flag===3?'hsl(29 90% '+(25+45*a.cell.intensity)+'%)':({1:'#22c55e',2:scene.mode==='pr'?'#e11d48':'#33465f',4:'#fb923c'})[a.cell.flag]||'#94a3b8';ctx.fillRect(a.x-a.size/2,a.y-a.size/2,a.size,a.size);}ctx.globalAlpha=1;cv._items=items;
 }
 function request(){if(!frame)frame=requestAnimationFrame(draw);}
-let path=[], moving=false;
-const values=()=>({L:$('tt-L').value.trim(),B:$('tt-B').value.trim(),
- p:$('tt-p').value.trim(),G:Number($('tt-G').value),mode:$('tt-mode').value});
+// Only scene geometry is kept in the current frame. History stores exact
+// addresses and window bounds, never arrays of rendered cells.
+let path=[], moving=false, selection=null;
+const axes=['x','y','z'];
+const equalWindow=(a,b)=>axes.every(k=>a[k].lower===b[k].lower&&a[k].upper===b[k].upper);
+const snapshot=r=>({window:r.window,cycle:r.cycle,focus:r.focus});
+const parameters=()=>({
+ L:$('tt-L').value.trim(),B:$('tt-B').value.trim(),
+ p:$('tt-p').value.trim(),mode:$('tt-mode').value,
+ requested:$('tt-G').value.trim(),drawing:($('tt-draw').value||'').trim()
+});
+function resolution(v){
+ // Estimate the number of distinct markers legible in this canvas from
+ // its area and measured typography. Only the overview uses this estimate.
+ const {width,height}=cv.getBoundingClientRect();
+ const unit=ctx.measureText('0').width;
+ if(!(width>0&&height>0&&unit>0))throw Error('El lienzo aún no tiene tamaño');
+ const visible=Math.max(1,Math.floor(Math.cbrt(width*height/(unit*unit))));
+ const logical=v.requested||String(visible);
+ if(!/^[0-9]+$/.test(logical)||/^0+$/.test(logical))throw Error('G debe ser un entero positivo');
+ const exact=logical.replace(/^0+/,'');
+ const digits=String(visible);
+ const grouped=exact.length>digits.length||(exact.length===digits.length&&exact>digits);
+ // Explicit drawing resolution is independent of the logical subdivision.
+ if(v.drawing&&(!/^[0-9]+$/.test(v.drawing)||/^0+$/.test(v.drawing)))throw Error('Malla visual inválida');
+ const draw=v.drawing?Number(v.drawing):(grouped?visible:Number(exact));
+ if(new Uint32Array([draw])[0]!==draw)throw Error('ttac_scene no admite esta malla física');
+ return {logical:exact,draw,grouped:String(draw)!==exact};
+}
 function describe(cell){
- const r=cell.window;
- const bounds=['x','y','z'].map(k=>k+' ['+r[k].lower+', '+r[k].upper+')').join(' · ');
+ const bounds=axes.map(k=>k+' ['+cell.window[k].lower+', '+cell.window[k].upper+')').join(' · ');
  const stat=cell.density?' · '+cell.occupied+'/'+cell.capacity+' · ρ='+cell.density.num+'/'+cell.density.den:'';
  $('tt-sel').textContent=bounds+' · '+(cell.capacity==='1'?'n=':'inicio=')+cell.n+stat;
 }
-function display(r){
- scene=r;
- cv._items=[];
+// A local diagram of sampled positions. Rank exact (u,v) from T-TAC before
+// projecting onto a surface. The original absolute torus is also available.
+function localProjection(cells){
+ const rank=key=>{
+  const labels=[...new Set(cells.map(c=>c.torus[key]))];
+  labels.sort((a,b)=>a.length-b.length||(a<b?-1:a>b?1:0));
+  return new Map(labels.map((s,i)=>[s,(i+.5)/labels.length]));
+ };
+ const u=rank('u'),v=rank('v');
+ for(const c of cells){
+  const t=2*Math.PI*u.get(c.torus.u),f=2*Math.PI*v.get(c.torus.v);
+  const radius=2.1+.55*Math.cos(f);
+  c.localView=[radius*Math.cos(t),.55*Math.sin(f),radius*Math.sin(t)];
+ }
+}
+function display(r,grid){
+ localProjection(r.cells);
+ scene=r;selection=null;cv._items=[];
  $('tt-err').textContent='';
  $('tt-B3').textContent=r.volume;
  $('tt-status').textContent='C++/GMP · k='+r.cycle+' · '+r.cells.length+' regiones · '+r.capacity+' enteros'+
  (r.density?' · '+r.occupied+' múltiplos · ρ='+r.density.num+'/'+r.density.den:'');
- $('tt-info').textContent='N='+r.identity+' · SHA-256 '+r.sha256_N;
+ $('tt-rstat').textContent='G='+grid.logical+' · malla visible='+r.G+
+ (grid.grouped?' · vista agrupada, G exacta al localizar':'');
+ $('tt-info').textContent=(r.focus?'Objetivo='+r.focus+' · ':'')+'N='+r.identity+' · SHA-256 '+r.sha256_N;
  $('tt-sel').textContent='';
  $('tt-back').disabled=!path.length;
  request();
 }
-async function navigate(opts={},parent=null){
- const token=++serial, v=values();
- moving=false;
- try {
-  if(!v.L||!v.B||!v.p)throw Error('Faltan L, B o p');
-  if(!Number.isInteger(v.G)||v.G<2||v.G>4294967295)throw Error('G fuera del intervalo de representación unsigned');
+function showError(e){$('tt-err').textContent=e.message||String(e);}
+async function readScene(v,grid,state){
+ const {window:box,cycle}=state;
+ if(!v.L||!v.B)throw Error('Faltan L o B');
+ if(v.mode==='mult'&&!v.p)throw Error('Falta el divisor');
+ // Structure never uses the divisor. The legacy ABI still validates P>=2.
+ const p=v.mode==='st'?'2':v.p;
+ const d=await rpc({L:v.L,B:v.B,p,G:grid.draw,mode:JSON.stringify({mode:v.mode,window:box,cycle})});
+ const r=d.result;
+ if(!r?.ok)throw Error(r?.error||'Respuesta incompleta');
+ if(box&&!equalWindow(box,r.window))throw Error('Ventana distinta de la solicitada');
+ if(cycle!==undefined&&cycle!==r.cycle)throw Error('Ciclo distinto del solicitado');
+ r.mode=v.mode;r.focus=state.focus;
+ return r;
+}
+// A stale response cannot commit navigation or mutate the trajectory.
+async function navigate(action,detail){
+ const token=++serial,v=parameters(),old=scene;
+ let trail=path.slice();
+ try{
+  const grid=resolution(v);
+  let state=old?snapshot(old):{};
   $('tt-err').textContent='Calculando en C++…';
-  const d=await rpc({...v,mode:JSON.stringify({mode:v.mode,...opts})});
+  if(action==='root'){state={};trail=[];}
+  if(action==='back'){
+   if(!trail.length)throw Error('Ya estás en la raíz');
+   state=trail.pop().parent;
+  }
+  if(action==='enter'){
+   trail.push({parent:snapshot(old),child:detail.window,draw:old.grid.draw});
+   state={window:detail.window,cycle:old.cycle};
+  }
+  if(action==='locate'){
+   const n=detail;
+   const geo=await window.ttacCall('extended_geometry',[v.L,v.B,n]);
+   if(token!==serial)return;
+   const same=old&&old.cycle===geo.cycle&&old.focus===n;
+   let parent=same?snapshot(old):{cycle:geo.cycle};
+   if(!same){
+    if(old)trail.push({parent:snapshot(old),jump:true});
+    const root=await readScene(v,{draw:1},parent);
+    if(token!==serial)return;
+    parent=snapshot(root);
+   }
+   const box=grid.logical==='1'?parent.window:await window.ttacCall('zoom',[v.B,parent.window,grid.logical,geo.cube]);
+   if(token!==serial)return;
+   if(!equalWindow(box,parent.window)){
+    trail.push({parent,child:box,draw:grid.logical});
+   }
+   state={window:box,cycle:geo.cycle,focus:n};
+  }
+  if(action==='sibling'){
+   const link=trail.at(-1);
+   if(!link||link.jump)throw Error('Sin región vecina en este nivel');
+   // Use the original subdivision to request a neighbor, even if the
+   // current display resolution has since changed.
+   const siblings=await neighbor(link,detail,token);
+   if(token!==serial)return;
+   trail[trail.length-1]={...link,child:siblings};
+   state={window:siblings,cycle:link.parent.cycle};
+  }
+  if(old&&action==='refresh'&&old.mode===v.mode&&old.divisor===v.p&&old.grid.draw===grid.draw){
+   old.grid=grid;old.inputG=v.requested;old.inputDraw=v.drawing;display(old,grid);return;
+  }
+  const r=await readScene(v,grid,state);
   if(token!==serial)return;
-  const r=d.result;
-  if(!r?.ok)throw Error(r?.error||'Respuesta incompleta');
-  r.mode=v.mode;
-  if(parent){
-   if(parent.replace)path.pop();
-   path.push(parent);
-  }else path=[];
-  display(r);
- }catch(e){if(token===serial)$('tt-err').textContent=e.message;}
+  r.grid=grid;r.divisor=v.p;r.inputG=v.requested;r.inputDraw=v.drawing;
+  path=trail;display(r,grid);
+ }catch(e){
+  if(token===serial){
+   if(old&&action==='refresh'){
+    $('tt-mode').value=old.mode;$('tt-p').value=old.divisor;$('tt-G').value=old.inputG;$('tt-draw').value=old.inputDraw;
+   }
+   showError(e);
+  }
+ }
+}
+// Previous/next follow x-fastest enumeration from the bridge. Boundaries
+// come from GMP. Increment only the discrete navigation cursor in JS.
+async function neighbor(link,delta,token){
+ const result={...link.child};
+ for(const key of axes){
+  const span=link.parent.window[key],child=link.child[key];
+  const carry=delta>0?child.upper===span.upper:child.lower===span.lower;
+  const point=delta>0?(carry?span.lower:child.upper):
+   String(BigInt(carry?span.upper:child.lower)-1n);
+  result[key]=await window.ttacCall('zoom_axis',[span,String(link.draw),point]);
+  if(token!==serial)return;
+  if(!carry)return result;
+ }
+ throw Error('Extremo de la ventana');
 }
 function recompute(){
- scene=null;path=[];cv._items=[];request();
- $('tt-info').textContent=$('tt-sel').textContent=$('tt-status').textContent='';
+ scene=null;path=[];cv._items=[];selection=null;request();
+ for(const id of ['tt-info','tt-sel','tt-status','tt-rstat','tt-B3'])$(id).textContent='';
  $('tt-back').disabled=true;
- navigate();
+ return navigate('root');
 }
-function back(){
- if(!path.length)return;
- ++serial;
- display(path.pop().scene);
-}
-function enter(parent,index,replace=false){
- const cell=parent.cells[index];
- if(!cell)return;
+function enter(cell){
+ if(!scene||!cell)return;
  describe(cell);
- if(cell.capacity==='1' && parent===scene){
-  $('tt-info').textContent='N='+cell.n+' · k='+parent.cycle;
+ selection=cell;
+ if(cell.capacity==='1')return;
+ if(equalWindow(cell.window,scene.window)){
+  showError(Error('La vista contiene una región. Para subdividir, elige G mayor que uno.'));
   return;
  }
- navigate({window:cell.window,cycle:parent.cycle},{scene:parent,index,replace});
+ return navigate('enter',cell);
 }
-function sibling(delta){
- if(!path.length)return;
- const parent=path[path.length-1];
- if(parent.index===null)return;
- const index=parent.index+delta;
- if(!parent.scene.cells[index])return;
- enter(parent.scene,index,true);
-}
+
 function init(){if(!build())return;const st=document.createElement('style');st.textContent=CSS;document.head.append(st);cv=$('tt-cv');ctx=cv.getContext('2d');const original=window.showTab;window.showTab=function(v){if(v==='tor'){for(const x of ['audit','chain','about','lab']){$('view-'+x)?.classList.add('hidden');$('tab-'+x)?.classList.remove('active');}$('view-tor').classList.remove('hidden');$('tab-tor').classList.add('active');if(!scene)recompute();request();}else{$('view-tor').classList.add('hidden');$('tab-tor').classList.remove('active');original?.(v);}};
-for(const id of ['tt-L','tt-B','tt-p','tt-mode','tt-G'])$(id).addEventListener('change',recompute);
-$('tt-back').onclick=back;
-$('tt-prev').onclick=()=>sibling(-1);
-$('tt-next').onclick=()=>sibling(1);
+for(const id of ['tt-L','tt-B'])$(id).addEventListener('change',recompute);
+for(const id of ['tt-p','tt-G','tt-draw','tt-mode'])$(id).addEventListener('change',()=>navigate('refresh'));
+$('tt-back').onclick=()=>navigate('back');
+$('tt-prev').onclick=()=>navigate('sibling',-1);
+$('tt-next').onclick=()=>navigate('sibling',1);
 $('tt-gob').onclick=()=>{
  const target=$('tt-go').value.trim();
- if(target)navigate({target},scene?{scene,index:null}:null);
+ if(target)return navigate('locate',target);
+ showError(Error('Escribe el entero que quieres localizar'));
 };
-for(const id of ['rx','ry','rz','zoom'])$('tt-'+id).oninput=e=>{V[id]=Number(e.target.value);request();};for(const id of ['tt-cube','tt-tor','tt-alpha'])$(id).oninput=request;
-for(const id of ['tt-mode','tt-tk'])for(const opt of $(id).options)if(!(id==='tt-mode'?['st','mult']:['dom']).includes(opt.value))opt.disabled=true;
-const active=new Set(['tt-G','tt-gob','tt-go','tt-back','tt-prev','tt-next','tt-L','tt-B','tt-p','tt-mode','tt-rx','tt-ry','tt-rz','tt-zoom','tt-cube','tt-tor','tt-alpha','tt-reset','tt-pu','tt-pd','tt-pl','tt-pr','tt-p0','tt-zm','tt-zp']);for(const el of $('view-tor').querySelectorAll('input,select,button'))if(!active.has(el.id)){el.disabled=true;el.title='Pendiente de conexión nativa';}
-function reset(){Object.assign(V,{rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0});for(const k of ['rx','ry','rz','zoom'])$('tt-'+k).value=V[k];request();} $('tt-reset').onclick=$('tt-p0').onclick=reset;
-for(const [id,x,y] of [['tt-pu',0,-20],['tt-pd',0,20],['tt-pl',-20,0],['tt-pr',20,0]])$(id).onclick=()=>{V.px+=x;V.py+=y;request();};function zoom(f){V.zoom=Math.max(.2,Math.min(8,V.zoom*f));$('tt-zoom').value=V.zoom;request();}$('tt-zm').onclick=()=>zoom(.9);$('tt-zp').onclick=()=>zoom(1.1);cv.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001));};let drag=null;cv.onpointerdown=e=>{moving=false;drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);};cv.onpointermove=e=>{if(!drag)return;if(Math.hypot(e.clientX-drag[0],e.clientY-drag[1])>2)moving=true;V.ry+=(e.clientX-drag[0])*.5;V.rx+=(e.clientY-drag[1])*.5;drag=[e.clientX,e.clientY];request();};cv.onpointerup=cv.onpointercancel=()=>{drag=null;};cv.onclick=e=>{if(!scene||moving)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const a=(cv._items||[]).slice().reverse().find(a=>Math.abs(a.x-x)<=a.size/2&&Math.abs(a.y-y)<=a.size/2);if(a)enter(scene,scene.cells.indexOf(a.cell));};window.addEventListener('resize',request);
-$('tt-notes').textContent='Toca una región para entrar. G define las divisiones por eje. La rueda ajusta la cámara. Volver restaura la vista anterior.';}
+for(const id of ['rx','ry','rz'])$('tt-'+id).oninput=e=>{V[id]=Number(e.target.value);request();};
+for(const id of ['tt-cube','tt-tor','tt-alpha','tt-local'])$(id).oninput=request;
+function reset(){
+ Object.assign(V,{rx:-22,ry:35,rz:0,zoom:.8,px:0,py:0});
+ for(const k of ['rx','ry','rz','zoom'])$('tt-'+k).value=V[k];
+ request();
+}
+$('tt-reset').onclick=$('tt-p0').onclick=reset;
+for(const [id,x,y] of [['tt-pu',0,-1],['tt-pd',0,1],['tt-pl',-1,0],['tt-pr',1,0]]){
+ $(id).onclick=()=>{
+  const distance=ctx.measureText('0').width;
+  V.px+=x*distance;V.py+=y*distance;request();
+ };
+}
+function camera(scale){
+ if(!(scale>0&&Number.isFinite(scale)&&Number.isFinite(scale*Math.max(W,H)))){
+  showError(Error('Escala fuera de la precisión de la cámara'));return;
+ }
+ V.zoom=scale;$('tt-zoom').value=scale;request();
+}
+$('tt-zoom').onchange=e=>camera(Number(e.target.value));
+function hit(x,y,nearest=false){
+ const items=cv._items||[];
+ let best=null,distance=Infinity;
+ for(let i=items.length-1;i>=0;--i){
+  const a=items[i],dx=Math.abs(a.x-x),dy=Math.abs(a.y-y);
+  if(dx<=a.size/2&&dy<=a.size/2)return a.cell;
+  if(nearest&&dx*dx+dy*dy<distance){distance=dx*dx+dy*dy;best=a.cell;}
+ }
+ return best;
+}
+function step(direction,cell,factor){
+ if(direction<0&&path.length)return navigate('back');
+ if(direction>0&&cell&&cell.capacity!=='1'&&!equalWindow(cell.window,scene.window))return enter(cell);
+ return camera(V.zoom*factor);
+}
+$('tt-zm').onclick=()=>step(-1,null,1/1.1);
+$('tt-zp').onclick=()=>{
+ if(scene?.focus && scene.capacity!=='1' && scene.grid.logical!=='1')return navigate('locate',scene.focus);
+ return step(1,selection||hit(W/2,H/2,true),1.1);
+};
+cv.onwheel=e=>{
+ e.preventDefault();
+ if(!e.deltaY)return;
+ const box=cv.getBoundingClientRect();
+ const cell=hit(e.clientX-box.left,e.clientY-box.top);
+ const factor=Math.exp(-e.deltaY*.001);
+ if(e.shiftKey)camera(V.zoom*factor);
+ else step(-e.deltaY,cell,factor);
+};
+let drag=null;
+cv.onpointerdown=e=>{moving=false;drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);};
+cv.onpointermove=e=>{
+ if(!drag)return;
+ const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+ if(dx||dy)moving=true;
+ V.ry+=dx*.5;V.rx+=dy*.5;drag=[e.clientX,e.clientY];request();
+};
+cv.onpointerup=cv.onpointercancel=()=>{drag=null;};
+cv.onclick=e=>{
+ if(!scene||moving)return;
+ const r=cv.getBoundingClientRect();
+ return enter(hit(e.clientX-r.left,e.clientY-r.top));
+};
+window.addEventListener('resize',()=>{if(scene&&!$('tt-draw').value.trim())navigate('refresh');else request();});
+$('tt-notes').textContent=Lg(
+ 'Toca una región para entrar. Rueda sobre una región para explorar, Mayús + rueda para la cámara. G vacía usa la vista. Toroide local distribuye muestras por orden de u y v. Anterior y Siguiente recorren el orden de enumeración.',
+ 'Tap a region to enter. Wheel over a region to explore, Shift + wheel for the camera. Empty G adapts to the view. Local torus ranks samples by u and v. Previous and Next follow enumeration order.'
+);
+// Keep unsupported controls visible and explain missing contracts on use.
+const unavailable=()=>showError(Error(Lg('Esta operación carece de conexión gráfica con el motor actual.','No graphics binding for this operation in this build.')));
+for(const el of $('view-tor').querySelectorAll('input,select,button')){
+ if(el.oninput||el.onchange||el.onclick||['tt-L','tt-B','tt-p','tt-mode','tt-G','tt-draw','tt-go'].includes(el.id))continue;
+ el.addEventListener(el.tagName==='BUTTON'?'click':'change',unavailable);
+}
+}
+
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();})();
