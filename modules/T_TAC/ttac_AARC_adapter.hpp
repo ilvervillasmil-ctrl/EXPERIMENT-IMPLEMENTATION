@@ -1,4 +1,4 @@
-// modules/auditor/auditor_core_adapter.cpp
+// modules/auditor/ttac_core_adapter.cpp
 // Adaptador universal. No calcula capacidad, no decide políticas,
 // no contiene números fijos. Solo traduce y transporta.
 
