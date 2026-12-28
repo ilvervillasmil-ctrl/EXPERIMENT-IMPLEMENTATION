@@ -1,490 +1,456 @@
-T-ACIC — Teorema de Administración Conservativa e Inteligente del Cálculo
+# T-ACIC — Theorem of Conservative and Intelligent Computation Administration
 
-SPARTACO — Investigación sobre independencia matemática y administración computacional adaptativa.
+**SPARTACO — Research on mathematical independence and adaptive computational administration.**
 
-01. Fundamento conceptual
+---
 
-La capacidad física de un sistema computacional determina la magnitud de las operaciones que puede materializar simultáneamente, pero no necesariamente la magnitud global de una responsabilidad que puede completar mediante ejecución acumulativa.
+## 01. Conceptual Foundation
 
-Cuando una responsabilidad admite una descomposición conservativa, sus restricciones físicas pueden utilizarse como parámetros de organización, distribución, consolidación y continuidad del cálculo.
+The physical capacity of a computational system determines the magnitude of the operations it can materialize simultaneously, but it does not necessarily determine the global magnitude of a responsibility that can be completed through cumulative execution.
 
-De este principio se desprenden tres autoridades independientes:
+When a responsibility admits a conservative decomposition, its physical restrictions can be used as parameters for organization, distribution, consolidation, and continuity of computation.
 
-* Autoridad matemática: determina qué se calcula y las condiciones de validez del resultado.
-* Autoridad administrativa: determina quién calcula, cuánto calcula simultáneamente y cómo se organiza la continuidad.
-* Autoridad física: proporciona los recursos efectivamente disponibles.
+Three independent authorities follow from this principle:
 
-La inteligencia administrativa consiste en aprovechar las restricciones físicas sin convertirlas en restricciones arbitrarias sobre la responsabilidad matemática.
+* **Mathematical authority:** determines what is computed and the validity conditions of the result.
+* **Administrative authority:** determines who computes, how much is computed simultaneously, and how continuity is organized.
+* **Physical authority:** provides the resources effectively available.
 
-02. Definiciones fundamentales
+Administrative intelligence consists in exploiting physical restrictions without converting them into arbitrary restrictions on the mathematical responsibility.
 
-D-01. Responsabilidad computacional
+---
 
-Sea una responsabilidad:
+## 02. Fundamental Definitions
 
-\mathcal R=(I,F,\mathcal V,\mathcal H)
+### D-01. Computational Responsibility
 
-Donde:
+Let a responsibility be:
 
-Símbolo	Definición
-	Identidad invariable de la responsabilidad.
-	Operación matemática solicitada.
-	Conjunto de variantes autorizadas de ejecución.
-	Condiciones de validez y finalización.
+$$\mathcal{R} = (I, F, \mathcal{V}, \mathcal{H})$$
 
-La administración puede seleccionar elementos de , pero no modificar arbitrariamente , ni .
+Where:
 
-D-02. Capacidad física multidimensional
+| Symbol | Definition |
+|:------|:-----------|
+| $I$ | Invariable identity of the responsibility. |
+| $F$ | Requested mathematical operation. |
+| $\mathcal{V}$ | Set of authorized execution variants. |
+| $\mathcal{H}$ | Validity and termination conditions. |
 
-La capacidad física no es exclusivamente memoria.
+Administration may select elements of $\mathcal{V}$, but may not arbitrarily modify $I$, $F$, or $\mathcal{H}$.
 
-Se representa mediante un vector:
+### D-02. Multidimensional Physical Capacity
 
-\mathbf C_k=(c_{k,1},c_{k,2},\ldots,c_{k,m})
+Physical capacity is not exclusively memory.
 
-Cada componente representa un recurso cuantificable.
+It is represented by a vector:
 
-Por ejemplo:
+$$\mathbf{C}_k = (c_{k,1}, c_{k,2}, \ldots, c_{k,m})$$
 
-\mathbf C_k=(M_k,P_k,E_k,A_k)
+Each component represents a quantifiable resource.
 
-Donde representa memoria, capacidad de procesamiento concurrente, almacenamiento y otros recursos instrumentales.
+For example:
 
-La comparación entre demanda y capacidad se realiza componente a componente.
+$$\mathbf{C}_k = (M_k, P_k, E_k, A_k)$$
 
-\mathbf D_k\preceq\mathbf C_k
-\iff
-\forall i,\ d_{k,i}\leq c_{k,i}
+Where $M_k$ represents memory, $P_k$ concurrent processing capacity, $E_k$ storage, and $A_k$ other instrumental resources.
 
-Esto garantiza que el modelo administrativo sea independiente del fabricante y de la tecnología física.
+Comparison between demand and capacity is performed component by component:
 
-D-03. Estado conservativo suficiente
+$$\mathbf{D}_k \preceq \mathbf{C}_k \iff \forall i,\ d_{k,i} \leq c_{k,i}$$
 
-Sea el estado de una responsabilidad después de completar la etapa .
+This guarantees that the administrative model is independent of the manufacturer and of the physical technology.
 
-Un estado es conservativamente suficiente cuando permite continuar la responsabilidad sin perder la información necesaria para obtener el resultado global correcto.
+### D-03. Sufficient Conservative State
 
-Q_k=(I,s_k,\sigma_k)
+Let $Q_k$ be the state of a responsibility after completing stage $k$.
 
-Donde:
+A state is conservatively sufficient when it allows continuing the responsibility without losing the information necessary to obtain the correct global result:
 
-* conserva la identidad.
-* identifica la frontera procesada.
-* contiene la información suficiente para continuar.
+$$Q_k = (I, s_k, \sigma_k)$$
 
-El contenido de es determinado por la autoridad matemática, no por el administrador.
+Where:
 
-D-04. Demanda de transición
+* $I$ preserves the identity.
+* $s_k$ identifies the processed frontier.
+* $\sigma_k$ contains sufficient information to continue.
 
-La demanda física debe incluir la totalidad de los recursos necesarios durante una transición, no solamente el cálculo principal.
+The content of $\sigma_k$ is determined by the mathematical authority, not by the administrator.
 
-Para la memoria:
+### D-04. Transition Demand
 
-D_M(Q_k,n,v)=
-\max_t
-\leftA(t)+S(t)+W(t)+J(t)
-\\right
+Physical demand must include the totality of resources needed during a transition, not only the main computation.
 
-Donde:
+For memory:
 
-Componente	Función
-	Memoria auxiliar.
-	Estado conservado.
-	Memoria activa de cálculo.
-	Memoria de consolidación y transferencia.
+$$D_M(Q_k, n, v) = \max_t \left[ A(t) + S(t) + W(t) + J(t) \right]$$
 
-Utilizamos el máximo de la ocupación simultánea porque los componentes pueden cambiar durante la ejecución.
+Where:
 
-Esta definición permite aprovechar la reutilización temporal de memoria sin contabilizar como simultáneos recursos que se utilizan en momentos diferentes.
+| Component | Function |
+|:---------|:---------|
+| $A(t)$ | Auxiliary memory. |
+| $S(t)$ | Retained state. |
+| $W(t)$ | Active working memory. |
+| $J(t)$ | Consolidation and transfer memory. |
 
-03. Enunciado fundamental del T-ACIC
+We use the maximum simultaneous occupancy because the components may change during execution.
 
-Teorema.
+This definition allows exploiting temporal reuse of memory without counting as simultaneous resources that are used at different moments.
 
-Sea una responsabilidad computacional finita de magnitud , dotada de un contrato de continuidad conservativa y de un conjunto de variantes autorizadas.
+---
 
-Si para cada estado no terminal alcanzado existe una transición autorizada que:
+## 03. Fundamental Statement of T-ACIC
 
-* Es compatible con los recursos físicos concedidos.
-* Conserva la identidad de la responsabilidad.
-* Conserva la información matemática suficiente.
-* Produce progreso efectivo.
-* Permite consolidar el nuevo estado y liberar los recursos que dejan de ser necesarios.
+**Theorem.**
 
-Entonces la responsabilidad puede completarse mediante una sucesión finita de transiciones conservativas, aunque su ejecución monolítica sea incompatible con la capacidad física simultánea disponible.
+Let a finite computational responsibility of magnitude $N$ be endowed with a conservative continuity contract and a set of authorized variants.
 
-Formalmente:
+If for every non-terminal state reached there exists an authorized transition that:
 
-\mathbf D_{\mathrm{global}}\npreceq\mathbf C
+* Is compatible with the physical resources granted.
+* Preserves the identity of the responsibility.
+* Preserves sufficient mathematical information.
+* Produces effective progress.
+* Allows consolidating the new state and releasing resources that are no longer necessary.
 
-no implica necesariamente imposibilidad computacional cuando existe una trayectoria:
+Then the responsibility can be completed through a finite succession of conservative transitions, even if its monolithic execution is incompatible with the simultaneously available physical capacity.
 
-Q_0\longrightarrow Q_1
-\longrightarrow\cdots\longrightarrow Q_K
+Formally:
 
-tal que:
+$$\mathbf{D}_{\mathrm{global}} \not\preceq \mathbf{C}$$
 
-\forall k<K,\quad
-\mathbf D(Q_k,Q_{k+1})\preceq\mathbf C_k
+does not necessarily imply computational impossibility when a trajectory exists:
 
-y:
+$$Q_0 \longrightarrow Q_1 \longrightarrow \cdots \longrightarrow Q_K$$
 
-\boxed{\operatorname{Resultado}(Q_K)=F(N)}
+such that:
 
-04. Demostración por invariantes computacionales
+$$\forall k < K,\quad \mathbf{D}(Q_k, Q_{k+1}) \preceq \mathbf{C}_k$$
 
-La demostración no depende de una operación aritmética particular. Se fundamenta en la conservación de estados, la compatibilidad de transiciones y la terminación.
+and:
 
-04.1. Estado inicial
+$$\boxed{\mathrm{Result}(Q_K) = F(N)}$$
 
-Inicialmente:
+---
 
-s_0=0
+## 04. Proof by Computational Invariants
 
-La responsabilidad conserva su identidad original:
+The proof does not depend on any particular arithmetic operation. It rests on state conservation, transition compatibility, and termination.
 
-I_0=I
+### 04.1. Initial State
 
-No existe cobertura consolidada y el estado inicial contiene las condiciones necesarias para comenzar.
+Initially:
 
-04.2. Hipótesis inductiva
+$$s_0 = 0$$
 
-Supongamos que después de etapas:
+The responsibility preserves its original identity:
 
-0\leq s_k\leq N
+$$I_0 = I$$
 
-y que conserva toda la información necesaria para continuar desde .
+No consolidated coverage exists, and the initial state contains the conditions necessary to begin.
 
-04.3. Transición compatible
+### 04.2. Inductive Hypothesis
 
-El administrador selecciona una variante y una magnitud tales que:
+Suppose that after $k$ stages:
 
-1\leq n_k\leq N-s_k\mathbf D(Q_k,n_k,v_k)
-\preceq\mathbf C_k
+$$0 \leq s_k \leq N$$
 
-La autoridad matemática ejecuta la transición:
+and the state preserves all the information necessary to continue from $s_k$.
 
-Q_{k+1}=T_{v_k}(Q_k,n_k)
+### 04.3. Compatible Transition
 
-Por el contrato conservativo:
+The administrator selects a variant $v_k$ and a magnitude $n_k$ such that:
 
-s_{k+1}=s_k+n_k
+$$1 \leq n_k \leq N - s_k$$
 
-La identidad permanece invariable y el nuevo estado conserva la información suficiente.
+$$\mathbf{D}(Q_k, n_k, v_k) \preceq \mathbf{C}_k$$
 
-04.4. Terminación
+The mathematical authority executes the transition:
 
-Definimos la magnitud pendiente:
+$$Q_{k+1} = T_{v_k}(Q_k, n_k)$$
 
-L_k=N-s_k
+By the conservative contract:
 
-Como cada transición efectiva procesa al menos una unidad:
+$$s_{k+1} = s_k + n_k$$
 
-L_{k+1}=L_k-n_k<L_k
+The identity remains invariant, and the new state preserves sufficient information.
 
-La magnitud pendiente es un entero no negativo estrictamente decreciente.
+### 04.4. Termination
 
-Por tanto, si siempre existe una transición compatible que termina correctamente, la sucesión alcanza:
+Define the pending magnitude:
 
-L_K=0
+$$L_k = N - s_k$$
 
-En consecuencia:
+Since every effective transition processes at least one unit:
 
-s_K=N
+$$L_{k+1} = L_k - n_k < L_k$$
 
-Por conservación inductiva:
+The pending magnitude is a strictly decreasing non-negative integer.
 
-\boxed{\operatorname{Resultado}(Q_K)=F(N)}
+Therefore, if a compatible transition that terminates correctly always exists, the succession reaches:
 
-Queda demostrada la terminación conservativa bajo las hipótesis establecidas.
+$$L_K = 0$$
 
-05. Corolarios administrativos
+Consequently:
 
-El teorema fundamental permite desarrollar nueve capacidades lógicas independientes que considero necesarias para AARC.
+$$s_K = N$$
 
-T-ACIC-01 — Invariancia de la responsabilidad
+By inductive conservation:
 
-La identidad y la finalidad matemática permanecen constantes aunque cambien los recursos, ejecutores, segmentos o variantes autorizadas.
+$$\boxed{\mathrm{Result}(Q_K) = F(N)}$$
 
-\forall k,\quad I_k=I_0
+Conservative termination under the established hypotheses is thus proven.
 
-El hardware puede cambiar durante el cálculo sin cambiar la responsabilidad original.
+---
 
-T-ACIC-02 — Segmentación adaptativa
+## 05. Administrative Corollaries
 
-El tamaño de un segmento se obtiene de las capacidades físicas y de las demandas instrumentales.
+The fundamental theorem enables the development of nine independent logical capabilities that I consider necessary for AARC.
 
-Definimos el conjunto de transiciones admisibles:
+### T-ACIC-01 — Responsibility Invariance
 
-\mathcal A_k=
-\left\{
-(n,v):
-\begin{array}{l}
-1\leq n\leq N-s_k\\
-v\in\mathcal V\\
-\mathbf D(Q_k,n,v)\preceq\mathbf C_k
-\end{array}
-\right\}
+The identity and mathematical purpose remain constant even if resources, executors, segments, or authorized variants change:
 
-Si el objetivo es maximizar el progreso inmediato:
+$$\forall k,\quad I_k = I_0$$
 
-n_k=\max_{(n,v)\in\mathcal A_k}n
+Hardware may change during the computation without changing the original responsibility.
 
-No existe un tamaño de segmento impuesto manualmente.
+### T-ACIC-02 — Adaptive Segmentation
 
-La segmentación surge de la relación entre capacidad y demanda.
+The size of a segment is obtained from physical capacities and instrumental demands.
 
-T-ACIC-03 — Conservación acumulativa
+Define the set of admissible transitions:
 
-Cada estado consolidado incorpora el progreso válido de las etapas anteriores.
+$$\mathcal{A}_k = \left\{ (n, v) : \begin{array}{l} 1 \leq n \leq N - s_k \\ v \in \mathcal{V} \\ \mathbf{D}(Q_k, n, v) \preceq \mathbf{C}_k \end{array} \right\}$$
 
-Q_{k+1}=T_{v_k}(Q_k,n_k)
+If the objective is to maximize immediate progress:
 
-Para operaciones aditivas:
+$$n_k = \max_{(n,v) \in \mathcal{A}_k} n$$
 
-R_{k+1}=R_k+R_{\mathrm{segmento}}
+No segment size is imposed manually.
 
-Para operaciones no aditivas, se utiliza la transición conservativa correspondiente.
+Segmentation arises from the relation between capacity and demand.
 
-La administración es universal porque no impone una operación matemática de consolidación particular.
+### T-ACIC-03 — Cumulative Conservation
 
-T-ACIC-04 — Congelación conservativa
+Each consolidated state incorporates the valid progress of previous stages:
 
-Una responsabilidad puede suspenderse cuando existe una representación recuperable de su estado suficiente.
+$$Q_{k+1} = T_{v_k}(Q_k, n_k)$$
 
-Sean y las operaciones autorizadas de congelación y recuperación.
+For additive operations:
 
-Z_k=\Phi(Q_k)
+$$R_{k+1} = R_k + R_{\mathrm{segment}}$$
 
-La condición fundamental es:
+For non-additive operations, the corresponding conservative transition is used.
 
-\boxed{\Psi(Z_k)\equiv Q_k}
+Administration is universal because it does not impose a particular mathematical consolidation operation.
 
-La equivalencia debe preservar la capacidad de continuar correctamente.
+### T-ACIC-04 — Conservative Freezing
 
-No exige conservar todos los objetos temporales utilizados durante el cálculo.
+A responsibility can be suspended when a recoverable representation of its sufficient state exists.
 
-T-ACIC-05 — Liberación y recuperación física
+Let $\Phi$ and $\Psi$ be the authorized freezing and recovery operations:
 
-Una vez consolidado y congelado el estado suficiente, pueden liberarse los recursos que ya no son necesarios.
+$$Z_k = \Phi(Q_k)$$
 
-Si la ocupación antes de liberar es y la ocupación posterior es :
+The fundamental condition is:
 
-M_{\mathrm{recuperada}}=M_a-M_b
+$$\boxed{\Psi(Z_k) \equiv Q_k}$$
 
-Siempre que:
+The equivalence must preserve the ability to continue correctly.
 
-M_a\geq M_b
+It does not require retaining all temporary objects used during computation.
 
-La memoria recuperada puede utilizarse en etapas posteriores o asignarse a otras responsabilidades.
+### T-ACIC-05 — Physical Release and Recovery
 
-La liberación debe verificarse mediante observación física, no solamente mediante una declaración administrativa.
+Once the sufficient state is consolidated and frozen, resources that are no longer necessary may be released.
 
-T-ACIC-06 — Continuidad sin reiteración consolidada
+If the occupancy before release is $M_a$ and the occupancy after release is $M_b$:
 
-Si una responsabilidad conserva una frontera válida , la reanudación comienza desde esa frontera.
+$$M_{\mathrm{recovered}} = M_a - M_b$$
 
-s_{\mathrm{reanudación}}=s_k
+Provided that:
 
-La cobertura restante es:
+$$M_a \geq M_b$$
 
-N_{\mathrm{pendiente}}=N-s_k
+The recovered memory can be used in later stages or assigned to other responsibilities.
 
-Esto evita repetir segmentos ya consolidados. Una etapa interrumpida antes de su consolidación puede necesitar repetirse.
+Release must be verified by physical observation, not merely by administrative declaration.
 
-T-ACIC-07 — Reasignación funcional
+### T-ACIC-06 — Continuity without Consolidated Repetition
 
-Si dos ejecutores satisfacen el mismo contrato autorizado de continuidad, la responsabilidad puede transferirse entre ellos.
+If a responsibility preserves a valid frontier $s_k$, resumption begins from that frontier:
 
-E_i\longrightarrow Q_k\longrightarrow E_j
+$$s_{\mathrm{resume}} = s_k$$
 
-La transferencia es válida si el ejecutor receptor puede interpretar el estado, preservar su significado y continuar bajo las mismas condiciones matemáticas.
+The remaining coverage is:
 
-Esto extiende T-AFA y T-IRF hacia la continuidad computacional.
+$$N_{\mathrm{pending}} = N - s_k$$
 
-T-ACIC-08 — Adaptación a restricciones variables
+This avoids repeating already consolidated segments. A stage interrupted before its consolidation may need to be repeated.
 
-La capacidad física puede variar entre etapas:
+### T-ACIC-07 — Functional Reassignment
 
-\mathbf C_{k+1}\neq\mathbf C_k
+If two executors satisfy the same authorized continuity contract, the responsibility can be transferred between them:
 
-El administrador vuelve a calcular el conjunto admisible:
+$$E_i \longrightarrow Q_k \longrightarrow E_j$$
 
-\mathcal A_{k+1}
+The transfer is valid if the receiving executor can interpret the state, preserve its meaning, and continue under the same mathematical conditions.
 
-Por tanto, los segmentos pueden aumentar, disminuir o cambiar de ejecutor durante una misma responsabilidad.
+This extends T-AFA and T-IRF toward computational continuity.
 
-La estrategia es dinámica; la finalidad matemática permanece constante.
+### T-ACIC-08 — Adaptation to Variable Restrictions
 
-T-ACIC-09 — Optimalidad administrativa
+Physical capacity may vary between stages:
 
-Entre todas las trayectorias conservativas factibles, el administrador puede seleccionar aquella que minimice un coste declarado.
+$$\mathbf{C}_{k+1} \neq \mathbf{C}_k$$
 
-\Pi^*=\arg\min_{\Pi\in\mathcal P_f}J(\Pi)
+The administrator recalculates the admissible set:
 
-Donde representa las trayectorias factibles.
+$$\mathcal{A}_{k+1}$$
 
-Por ejemplo, para minimizar tiempo:
+Therefore, segments may increase, decrease, or change executor during the same responsibility.
 
-J(\Pi)=
-\sum_k
-\left(
-t_{\mathrm{cálculo},k}
-+t_{\mathrm{consolidación},k}
-+t_{\mathrm{transferencia},k}
-+t_{\mathrm{administración},k}
-\right)
+The strategy is dynamic; the mathematical purpose remains constant.
 
-La optimalidad global requiere que exista un mínimo y que el procedimiento de planificación pueda identificarlo. No debemos confundir el segmento más grande con la estrategia global más rápida.
+### T-ACIC-09 — Administrative Optimality
 
-06. La inteligencia emerge de la relación física
+Among all feasible conservative trajectories, the administrator may select the one that minimizes a declared cost:
 
-Aquí podemos formalizar exactamente tu ejemplo.
+$$\Pi^* = \arg\min_{\Pi \in \mathcal{P}_f} J(\Pi)$$
 
-Supongamos una responsabilidad de 20 millones de unidades y una demanda instrumental lineal conocida. El administrador dispone de memoria variable y debe determinar automáticamente la magnitud de cada etapa.
+Where $\mathcal{P}_f$ represents the feasible trajectories.
 
-Laboratorio conceptual T-ACIC
+For example, to minimize time:
 
-Responsabilidad global
+$$J(\Pi) = \sum_k \left( t_{\mathrm{calc},k} + t_{\mathrm{cons},k} + t_{\mathrm{transf},k} + t_{\mathrm{admin},k} \right)$$
 
-20 millones de unidades
+Global optimality requires that a minimum exists and that the planning procedure can identify it. We must not confuse the largest segment with the globally fastest strategy.
 
-Memoria concedida
+---
 
-8 GB
+## 06. Intelligence Emerges from the Physical Relation
 
-Estado retenido y auxiliares
+Here we can formalize your example exactly.
 
-1 GB
+Suppose a responsibility of 20 million units and a known linear instrumental demand. The administrator has variable memory and must automatically determine the magnitude of each stage.
 
-Demanda por millón de unidades
+**Conceptual T-ACIC Laboratory**
 
-1 GB
+| Parameter | Value |
+|:----------|:------|
+| Global responsibility | 20 million units |
+| Granted memory | 8 GB |
+| Retained state and auxiliaries | 1 GB |
+| Demand per million units | 1 GB |
+| Maximum magnitude per stage | 7 M |
+| Derived stages | 3 |
+| Segments | 7 M · 7 M · 6 M |
+| Automatically obtained segmentation | 7 + 7 + 6 = 20 |
+| Planned coverage | 100 % |
+| Modeled maximum occupancy | 8 GB |
 
-Magnitud máxima por etapa
+*Reset model.* Simulation of linear demand and constant retained state. It does not represent a measurement of GMP.
 
-7 M
+Observe that the number of segments is not part of the initial configuration.
 
-Etapas derivadas
+It is a consequence of physical relations.
 
-3
+For this particular case:
 
-7 M
+$$n_{\max} = \max\left(0, \left\lfloor \frac{M - S}{b} \right\rfloor\right)$$
 
-7 M
+And, if $n_{\max} > 0$:
 
-6 M
+$$K = \left\lceil \frac{N}{n_{\max}} \right\rceil$$
 
-Segmentación obtenida automáticamente7+7+6=20
+The strategy is not written by hand. It is determined by the conditions of the system.
 
-Cobertura planificada
+---
 
-100 %
+## 07. The Universal Administrative Cycle
 
-Ocupación máxima modelada
+**Conservative T-ACIC cycle.** When no admissible transition exists, the state remains suspended until a compatible alternative becomes available.
 
-8 GB
+This cycle does not need to know whether it is administering a square root, a prime search, a cryptographic operation, or a geometric representation.
 
-Restablecer modeloSimulación de demanda lineal y estado retenido constante. No representa una medición de GMP.
+It needs to know the contract of the responsibility.
 
-Observa que el número de segmentos no forma parte de la configuración inicial.
+---
 
-Es una consecuencia de las relaciones físicas.
+## 08. Integration of Existing Theorems
 
-Para este caso particular:
+T-ACIC does not replace our previous foundations. It organizes them within a common administrative structure.
 
-n_{\max}=
-\max\left(0,\left\lfloor\frac{M-S}{b}\right\rfloor\right)
+| Foundation | Responsibility within T-ACIC |
+|:-----------|:-----------------------------|
+| T-IRF | Independence of physical identity. |
+| T-AFA | Functional selection of the executor. |
+| T-MAC | Expansion of compatible alternatives. |
+| T-EX | Administrative exclusivity. |
+| T-COT | Resource compatibility. |
+| T-OPT | Plan optimization. |
+| T-PRES | Preservation of planning honesty. |
+| TCRC-A | Admission, accounting, and release. |
+| T-ICF | Continuity under finite capacity. |
+| T-CAS | Cumulative conservation. |
+| T-CCAC | Dynamic and cumulative quantification. |
+| T-ACIC | Adaptive integration of the complete cycle. |
 
-Y, si :
+The conceptual result is a structure of 11 antecedent foundations, one integrating theorem, and nine proposed administrative corollaries.
 
-K=\left\lceil\frac{N}{n_{\max}}\right\rceil
+---
 
-La estrategia no está escrita a mano. Está determinada por las condiciones del sistema.
+## 09. Strategic Application to the Current Experiment
 
-07. El ciclo administrativo universal
+Recall the responsibility of 20,000 million bits.
 
-Ciclo conservativo T-ACIC. Cuando no existe una transición admisible, el estado permanece suspendido hasta disponer de una alternativa compatible.
+| Parameter | Value |
+|:----------|:------|
+| Observed memory | 15.451 GB |
+| Projected demand | 18.318 GB |
+| Projected excess | 2.867 GB |
+| Minimum required reduction | 15.65 % |
 
-Este ciclo no necesita conocer si está administrando una raíz cuadrada, una búsqueda de primos, una operación criptográfica o una representación geométrica.
+Currently, AARC correctly returns `SinPlan` for the only declared variant.
 
-Necesita conocer el contrato de la responsabilidad.
+With T-ACIC, the administrator would have an additional capability: request from the engine continuity variants whose simultaneous demand is compatible with the observed resources.
 
-08. Integración de los teoremas existentes
+If a conservative variant satisfies that condition, it can construct an accumulative plan.
 
-T-ACIC no sustituye nuestros fundamentos anteriores. Los organiza dentro de una estructura administrativa común.
+If we additionally recover a sufficient state corresponding to 15,000 million bits, we could study the continuation of the remaining 5,000 million without reiterating consolidated coverage.
 
-Fundamento	Responsabilidad dentro de T-ACIC
-T-IRF	Independencia de la identidad física.
-T-AFA	Selección funcional del ejecutor.
-T-MAC	Ampliación de alternativas compatibles.
-T-EX	Exclusividad administrativa.
-T-COT	Compatibilidad de recursos.
-T-OPT	Optimización de planes.
-T-PRES	Conservación de la honestidad de la planificación.
-TCRC-A	Admisión, contabilidad y liberación.
-T-ICF	Continuidad bajo capacidad finita.
-T-CAS	Conservación acumulativa.
-T-CCAC	Cuantificación dinámica y acumulativa.
-T-ACIC	Integración adaptativa del ciclo completo.
+The experimental priority would be to quantify that variant, including the growth of the retained state and the cost of its consolidation.
 
-El resultado conceptual es una estructura de 11 fundamentos antecedentes, un teorema integrador y nueve corolarios administrativos propuestos.
+---
 
-09. Aplicación estratégica al experimento actual
+## 10. SECURITY Declaration
 
-Recordemos la responsabilidad de 20.000 millones de bits.
+I consider that this declaration should form part of the Rust administrator contract.
 
-Memoria observada
+**SECURITY — T-ACIC**
 
-15,451 GB
+The administrator preserves the identity, purpose, and validity conditions of every computational responsibility.
 
-Demanda proyectada
+It does not alter authorized mathematical relations nor fabricate results to satisfy physical restrictions.
 
-18,318 GB
+Segmentation, assignment, freezing, consolidation, release, and resumption are determined through verifiable relations between physical capacity, instrumental demand, and sufficient conservative states.
 
-Exceso proyectado
+No responsibility is declared completed while mathematical coverage is pending.
 
-2,867 GB
+No resource is declared recovered without evidence of its release.
 
-Reducción mínima requerida
+No state is discarded while it is necessary to preserve the continuity of a responsibility.
 
-15,65 %
+The absence of compatible capacity produces conservative suspension, not falsification of the result nor arbitrary reduction of the responsibility.
 
-Actualmente, AARC devuelve correctamente SinPlan para la única variante declarada.
+---
 
-Con T-ACIC, el administrador dispondría de una capacidad adicional: solicitar al motor variantes de continuidad cuya demanda simultánea sea compatible con los recursos observados.
+## 11. Scope and Scientific Conclusion
 
-Si existe una variante conservativa que satisface esa condición, podrá construir un plan acumulativo.
+The universality of T-ACIC lies in the fact that its administrative relations do not depend on a specific mathematical operation nor on a determined physical architecture.
 
-Si además recuperamos un estado suficiente correspondiente a los 15.000 millones de bits, podríamos estudiar la continuación de los 5.000 millones restantes sin reiterar la cobertura consolidada.
+However, its termination is conditional: a compatible conservative trajectory must exist, and the necessary states must be preservable. A finite physical capacity does not by itself guarantee that any arbitrary problem can be solved.
 
-La prioridad experimental sería cuantificar esa variante, incluyendo el crecimiento del estado retenido y el coste de su consolidación.
-
-10. Declaración SEGURIDAD
-
-Considero que esta declaración debe formar parte del contrato del administrador Rust.
-
-SEGURIDAD — T-ACIC
-
-El administrador conserva la identidad, finalidad y condiciones de validez de toda responsabilidad computacional.
-
-No altera las relaciones matemáticas autorizadas ni fabrica resultados para satisfacer restricciones físicas.
-
-La segmentación, asignación, congelación, consolidación, liberación y reanudación se determinan mediante relaciones verificables entre capacidad física, demanda instrumental y estados conservativos suficientes.
-
-Ninguna responsabilidad se declara completada mientras exista cobertura matemática pendiente.
-
-Ningún recurso se declara recuperado sin evidencia de su liberación.
-
-Ningún estado se descarta mientras sea necesario para conservar la continuidad de una responsabilidad.
-
-La ausencia de capacidad compatible produce suspensión conservativa, no falsificación del resultado ni reducción arbitraria de la responsabilidad.
-
-11. Alcance y conclusión científica
-
-La universalidad de T-ACIC reside en que sus relaciones administrativas no dependen de una operación matemática específica ni de una arquitectura física determinada.
-
-Sin embargo, su terminación es condicional: debe existir una trayectoria conservativa compatible, y los estados necesarios deben poder conservarse. Una capacidad física finita no garantiza por sí sola que cualquier problema arbitrario pueda resolverse.
-
-He introducido el nombre T-ACIC, sus definiciones, el teorema fundamental, los nueve corolarios y la declaración de seguridad como una nueva formulación propuesta. Todavía no he modificado AARC ni realizado pruebas de esta nueva capacidad.
-
+I have introduced the name T-ACIC, its definitions, the fundamental theorem, the nine corollaries, and the security declaration as a newly proposed formulation. I have not yet modified AARC nor performed tests of this new capability.
