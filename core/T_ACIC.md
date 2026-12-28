@@ -452,5 +452,3 @@ The absence of compatible capacity produces conservative suspension, not falsifi
 The universality of T-ACIC lies in the fact that its administrative relations do not depend on a specific mathematical operation nor on a determined physical architecture.
 
 However, its termination is conditional: a compatible conservative trajectory must exist, and the necessary states must be preservable. A finite physical capacity does not by itself guarantee that any arbitrary problem can be solved.
-
-I have introduced the name T-ACIC, its definitions, the fundamental theorem, the nine corollaries, and the security declaration as a newly proposed formulation. I have not yet modified AARC nor performed tests of this new capability.
